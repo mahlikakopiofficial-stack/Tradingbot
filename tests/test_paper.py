@@ -60,7 +60,7 @@ def test_reversal_is_checked_as_new_opposite_exposure(tmp_path, monkeypatch):
     }
     request = PaperOrderRequest(
         symbol="BTCUSDT", asset_class="crypto", side="sell",
-        quantity=2.0, mode="paper"
+        quantity=3.0, mode="paper"
     )
     with pytest.raises(ValueError, match="Maximum per-symbol"):
         broker.submit(request, make_snapshot())
