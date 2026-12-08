@@ -15,8 +15,8 @@ from app.market.service import MarketService
 from app.models import PaperOrderRequest
 from app.paper import PaperBroker
 from app.portfolio import allocate_signal_budgets
-from app.walkforward import walk_forward
 from app.strategies.engine import StrategyEngine
+from app.walkforward import walk_forward
 
 cfg = get_settings()
 market = MarketService()
