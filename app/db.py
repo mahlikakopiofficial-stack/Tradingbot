@@ -106,6 +106,7 @@ def maintain_database(retain_days=180, backup_path=None):
     with connect() as connection:
         connection.execute("DELETE FROM snapshots WHERE ts < ?", (cutoff,))
         connection.execute("DELETE FROM equity WHERE ts < ?", (cutoff,))
+        connection.commit()
         connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         if backup_path:
             destination = Path(backup_path)
