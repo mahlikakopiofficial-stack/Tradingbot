@@ -55,8 +55,9 @@ def home():
 
 @app.get("/api/health")
 async def health():
+    stale_feeds = market.stale_keys()
     status = "starting" if not market.latest and not market.errors else "ok"
-    if market.errors:
+    if market.errors or stale_feeds:
         status = "degraded"
     return {
         "status": status,
@@ -64,6 +65,7 @@ async def health():
         "auto_trading": auto.enabled,
         "timestamp": datetime.now(UTC),
         "feed_errors": market.errors,
+        "stale_feeds": stale_feeds,
     }
 
 
@@ -78,6 +80,7 @@ async def overview():
         "auto_trading": auto.enabled,
         "market_count": len(market.latest),
         "feed_errors": market.errors,
+        "stale_feeds": market.stale_keys(),
     }
 
 
