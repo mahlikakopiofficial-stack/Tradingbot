@@ -66,3 +66,8 @@ def test_fx_quote_conversion_and_missing_cross_rate():
     assert fx_quote_to_account("USDJPY", 150.0, "USD") == pytest.approx(1 / 150.0)
     assert fx_quote_to_account("EURGBP", 0.85, "USD") is None
     assert fx_quote_to_account("EURGBP", 0.85, "USD", {"GBPUSD": 1.27}) == 1.27
+
+
+def test_forex_helpers_accept_broker_symbol_suffixes():
+    assert forex_pip_size("EURUSD.a") == 0.0001
+    assert fx_quote_to_account("USDJPY.pro", 150.0, "USD") == pytest.approx(1 / 150.0)
