@@ -39,10 +39,15 @@ class PaperBroker:
         )
 
     def mark(self, snapshot):
+        age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
+        if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
+            return False
         position = self.positions.get(snapshot.symbol)
-        if position and snapshot.mid and snapshot.mid > 0:
+        if position:
             position["mark_price"] = snapshot.mid
             self._persist(record_equity=True)
+            return True
+        return False
 
     def submit(self, request, snapshot, reason="paper_simulation"):
         if not self.cfg.paper_only or request.mode != "paper":
