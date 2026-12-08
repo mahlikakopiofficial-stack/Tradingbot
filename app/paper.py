@@ -13,9 +13,20 @@ class PaperBroker:
         self.cfg = get_settings()
         state = load_runtime_state("paper_broker", {}) or {}
         self.cash = float(state.get("cash", self.cfg.initial_equity))
-        self.positions = state.get("positions", {})
+        # Namespace positions by asset class so identical tickers in crypto
+        # and FX cannot overwrite or net against one another. Migrate older
+        # symbol-only state using the asset_class stored in each position.
+        self.positions = {}
+        for old_key, position in (state.get("positions", {}) or {}).items():
+            asset_class = position.get("asset_class", "crypto")
+            symbol = position.get("symbol", old_key).upper()
+            self.positions[self.position_key(asset_class, symbol)] = position
         self.realized = float(state.get("realized", 0.0))
         self.risk = RiskManager(state.get("risk", {}))
+
+    @staticmethod
+    def position_key(asset_class, symbol):
+        return f"{asset_class}:{symbol.upper()}"
 
     def _persist(self, record_equity=False):
         save_runtime_state(
@@ -42,7 +53,7 @@ class PaperBroker:
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
             return False
-        position = self.positions.get(snapshot.symbol)
+        position = self.positions.get(\n            self.position_key(snapshot.asset_class, snapshot.symbol)\n        )
         if position:
             position["mark_price"] = snapshot.mid
             self._persist(record_equity=True)
@@ -135,13 +146,13 @@ class PaperBroker:
 
         self.realized += realized_delta
         if abs(new_quantity) < 1e-12:
-            self.positions.pop(request.symbol, None)
+            self.positions.pop(position_key, None)
         elif old_quantity * signed > 0:
             total_quantity = abs(old_quantity) + abs(signed)
             average = (
                 abs(old_quantity) * old["average_price"] + abs(signed) * fill
             ) / total_quantity
-            self.positions[request.symbol] = {
+            self.positions[position_key] = {
                 "symbol": request.symbol,
                 "asset_class": request.asset_class,
                 "quantity": new_quantity,
@@ -150,7 +161,7 @@ class PaperBroker:
                 "entry_fee_remaining": remaining_entry_fee + fee,
             }
         elif old_quantity * signed < 0 and abs(old_quantity) > abs(signed):
-            self.positions[request.symbol] = {
+            self.positions[position_key] = {
                 **old,
                 "quantity": new_quantity,
                 "mark_price": snapshot.mid,
@@ -160,7 +171,7 @@ class PaperBroker:
             # Flat-to-open or reversal: only the unallocated fee belongs to
             # the newly opened residual position.
             residual_fee = fee * (abs(new_quantity) / abs(signed))
-            self.positions[request.symbol] = {
+            self.positions[position_key] = {
                 "symbol": request.symbol,
                 "asset_class": request.asset_class,
                 "quantity": new_quantity,
