@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import get_settings
 
@@ -60,7 +60,7 @@ def save_equity(equity, cash, realized):
     with connect() as connection:
         connection.execute(
             "INSERT INTO equity(ts,equity,cash,realized) VALUES(?,?,?,?)",
-            (datetime.now(timezone.utc).isoformat(), equity, cash, realized),
+            (datetime.now(UTC).isoformat(), equity, cash, realized),
         )
 
 
@@ -81,7 +81,7 @@ def save_runtime_state(key, payload):
             ON CONFLICT(key) DO UPDATE SET
               payload=excluded.payload, updated_at=excluded.updated_at
             """,
-            (key, encoded, datetime.now(timezone.utc).isoformat()),
+            (key, encoded, datetime.now(UTC).isoformat()),
         )
 
 
