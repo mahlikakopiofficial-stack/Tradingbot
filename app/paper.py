@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from math import isfinite
 from uuid import uuid4
 
 from app.config import get_settings
@@ -23,7 +24,25 @@ class PaperBroker:
             self.positions[self.position_key(asset_class, symbol)] = position
         self.realized = float(state.get("realized", 0.0))
         self.risk = RiskManager(state.get("risk", {}))
+        for position in self.positions.values():
+            if position.get("asset_class") == "forex" and not position.get("quote_to_account"):
+                symbol = position.get("symbol", "").upper()
+                mark = float(position.get("mark_price", 0))
+                if symbol.endswith("USD"):
+                    position["quote_to_account"] = 1.0
+                elif symbol.startswith("USD") and mark > 0:
+                    position["quote_to_account"] = 1.0 / mark
+            position.setdefault("entry_conversion", position.get("quote_to_account", 1.0))
         self.pending_orders = load_runtime_state("paper_pending_orders", []) or []
+
+    @staticmethod
+    def _conversion(snapshot):
+        if snapshot.asset_class == "crypto" and snapshot.symbol.upper().endswith("USDT"):
+            return 1.0
+        rate = snapshot.quote_to_account
+        if rate is None or not isfinite(float(rate)) or float(rate) <= 0:
+            raise ValueError("Missing quote-to-account conversion; FX paper order blocked.")
+        return float(rate)
 
     def _persist_pending(self):
         save_runtime_state("paper_pending_orders", self.pending_orders)
@@ -46,14 +65,12 @@ class PaperBroker:
             save_equity(self.equity(), self.cash, self.realized)
 
     def gross(self):
-        positions = sum(abs(p["quantity"] * p["mark_price"]) for p in self.positions.values())
-        reserved = sum(float(o.get("remaining_quantity", o.get("quantity", 0))) * float(o.get("limit_price", 0)) for o in self.pending_orders)
+        positions = sum(abs(p["quantity"] * p["mark_price"] * float(p.get("quote_to_account") or 1.0)) for p in self.positions.values())
+        reserved = sum(float(o.get("remaining_quantity", o.get("quantity", 0))) * float(o.get("limit_price", 0)) * float(o.get("quote_to_account", 1.0)) for o in self.pending_orders)
         return positions + reserved
 
     def equity(self):
-        return self.cash + sum(
-            p["quantity"] * p["mark_price"] for p in self.positions.values()
-        )
+        return self.cash + sum(p["quantity"] * p["mark_price"] * float(p.get("quote_to_account") or 1.0) for p in self.positions.values())
 
     def mark(self, snapshot):
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
@@ -63,6 +80,10 @@ class PaperBroker:
             self.position_key(snapshot.asset_class, snapshot.symbol)
         )
         if position:
+            try:
+                position["quote_to_account"] = self._conversion(snapshot)
+            except ValueError:
+                return False
             position["mark_price"] = snapshot.mid
             self._persist(record_equity=True)
             return True
@@ -77,6 +98,9 @@ class PaperBroker:
         if age > 20 or age < -5:
             raise ValueError("Market data is stale or timestamp is invalid")
 
+        if request.asset_class != snapshot.asset_class or request.symbol.upper() != snapshot.symbol.upper():
+            raise ValueError("Order and market snapshot instrument do not match")
+        conversion = self._conversion(snapshot)
         mark = snapshot.ask if request.side == "buy" else snapshot.bid
         if mark is None or mark <= 0:
             mark = snapshot.mid
@@ -89,8 +113,12 @@ class PaperBroker:
         signed = request.quantity * (1 if request.side == "buy" else -1)
         old_quantity = float(old["quantity"])
         new_quantity = old_quantity + signed
-        old_notional = abs(old_quantity * float(old.get("mark_price", mark)))
-        projected_notional = abs(new_quantity * mark)
+        if request.asset_class == "crypto" and new_quantity < -1e-12:
+            raise ValueError("Crypto Spot paper mode does not support borrowing or short positions.")
+        old_conversion = float(old.get("quote_to_account") or conversion)
+        entry_conversion = float(old.get("entry_conversion") or old_conversion)
+        old_notional = abs(old_quantity * float(old.get("mark_price", mark)) * old_conversion)
+        projected_notional = abs(new_quantity * mark * conversion)
 
         # Any increase in exposure, including crossing through zero into a
         # new opposite-side position, is checked as a fresh position.
@@ -132,7 +160,7 @@ class PaperBroker:
                     "limit_price": request.limit_price, "post_only": request.post_only,
                     "status": "open", "created_at": now.isoformat(),
                     "expires_at": (now + timedelta(seconds=self.cfg.paper_limit_order_ttl_seconds)).isoformat(),
-                    "reason": reason, "fills": [],
+                    "reason": reason, "fills": [], "quote_to_account": conversion,
                 }
                 self.pending_orders.append(order)
                 save_order(order)
@@ -148,7 +176,7 @@ class PaperBroker:
         fee_rate = (
             self.cfg.maker_fee_bps if request.post_only else self.cfg.taker_fee_bps
         ) / 10000
-        fee = request.quantity * fill * fee_rate
+        fee = request.quantity * fill * conversion * fee_rate
 
         realized_delta = 0.0
         remaining_entry_fee = float(old.get("entry_fee_remaining", 0.0))
@@ -157,11 +185,7 @@ class PaperBroker:
             close_fraction = closed_quantity / abs(old_quantity)
             allocated_entry_fee = remaining_entry_fee * close_fraction
             exit_fee = fee * (closed_quantity / abs(signed))
-            gross_pnl = (
-                closed_quantity
-                * (fill - old["average_price"])
-                * (1 if old_quantity > 0 else -1)
-            )
+            gross_pnl = closed_quantity * (fill * conversion - old["average_price"] * entry_conversion) * (1 if old_quantity > 0 else -1)
             realized_delta = gross_pnl - allocated_entry_fee - exit_fee
             remaining_entry_fee -= allocated_entry_fee
 
@@ -180,6 +204,8 @@ class PaperBroker:
                 "average_price": average,
                 "mark_price": snapshot.mid,
                 "entry_fee_remaining": remaining_entry_fee + fee,
+                "quote_to_account": conversion,
+                "entry_conversion": (abs(old_quantity) * entry_conversion + abs(signed) * conversion) / total_quantity,
             }
         elif old_quantity * signed < 0 and abs(old_quantity) > abs(signed):
             self.positions[position_key] = {
@@ -187,6 +213,7 @@ class PaperBroker:
                 "quantity": new_quantity,
                 "mark_price": snapshot.mid,
                 "entry_fee_remaining": remaining_entry_fee,
+                "quote_to_account": conversion,
             }
         else:
             # Flat-to-open or reversal: only the unallocated fee belongs to
@@ -199,9 +226,11 @@ class PaperBroker:
                 "average_price": fill,
                 "mark_price": snapshot.mid,
                 "entry_fee_remaining": residual_fee,
+                "quote_to_account": conversion,
+                "entry_conversion": conversion,
             }
 
-        self.cash -= signed * fill + fee
+        self.cash -= signed * fill * conversion + fee
         order = {
             "id": str(uuid4()),
             "symbol": request.symbol,
@@ -212,6 +241,7 @@ class PaperBroker:
             "status": "filled",
             "fill_price": fill,
             "fee": fee,
+            "quote_to_account": conversion,
             "created_at": datetime.now(UTC).isoformat(),
             "reason": reason,
         }
