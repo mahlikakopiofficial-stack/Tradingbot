@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.config import get_settings
@@ -49,7 +49,7 @@ class PaperBroker:
             raise ValueError("Paper-only mode; live execution is not implemented")
         if snapshot is None or snapshot.mid is None or snapshot.mid <= 0:
             raise ValueError("No valid market snapshot")
-        age = (datetime.now(timezone.utc) - snapshot.timestamp).total_seconds()
+        age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5:
             raise ValueError("Market data is stale or timestamp is invalid")
 
@@ -145,7 +145,7 @@ class PaperBroker:
             "status": status,
             "fill_price": fill,
             "fee": fee,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "reason": reason,
         }
         save_order(order)
