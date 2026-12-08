@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.models import MarketSnapshot
 
@@ -42,7 +42,7 @@ class MT5ReadOnly:
                 bid=float(tick.bid),
                 ask=float(tick.ask),
                 last=float(tick.last) if tick.last else None,
-                timestamp=datetime.fromtimestamp(tick.time, tz=timezone.utc),
+                timestamp=datetime.fromtimestamp(tick.time, tz=UTC),
                 source="mt5-read-only-quote",
                 depth_available=False,
             )
@@ -77,7 +77,7 @@ class MT5ReadOnly:
                 candles.append(
                     {
                         "timestamp": datetime.fromtimestamp(
-                            int(rate["time"]), tz=timezone.utc
+                            int(rate["time"]), tz=UTC
                         ).isoformat(),
                         "open": float(rate["open"]),
                         "high": float(rate["high"]),
