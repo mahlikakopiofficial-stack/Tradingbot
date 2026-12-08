@@ -1,4 +1,5 @@
 const fmt=x=>x==null?"—":Number(x).toLocaleString(undefined,{maximumFractionDigits:6});
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function get(path){const response=await fetch(path);if(!response.ok)throw Error(response.statusText);return response.json()}
 async function refresh(){
   try{
@@ -9,15 +10,15 @@ async function refresh(){
     document.querySelector("#cash").textContent="$"+fmt(overview.cash);
     document.querySelector("#pnl").textContent="$"+fmt(overview.realized_pnl);
     document.querySelector("#gross").textContent="$"+fmt(overview.gross_exposure);
-    document.querySelector("#markets").innerHTML=markets.map(item=>"<tr><td>"+item.symbol+"</td><td>"+item.asset_class+"</td><td>"+fmt(item.bid)+"</td><td>"+fmt(item.ask)+"</td><td>"+fmt(item.spread_bps)+"</td><td>"+(item.depth_available?"Available":"Unavailable")+"</td><td>"+item.source+"</td></tr>").join("")||"<tr><td colspan=7>No quotes yet</td></tr>";
+    document.querySelector("#markets").innerHTML=markets.map(item=>"<tr><td>"+esc(item.symbol)+"</td><td>"+esc(item.asset_class)+"</td><td>"+fmt(item.bid)+"</td><td>"+fmt(item.ask)+"</td><td>"+fmt(item.spread_bps)+"</td><td>"+(item.depth_available?"Available":"Unavailable")+"</td><td>"+esc(item.source)+"</td></tr>").join("")||"<tr><td colspan=7>No quotes yet</td></tr>";
     document.querySelector("#signals").innerHTML=signals.map(item=>{
       const strategy=item.components.auto_strategy||{},indicators=strategy.indicators||{};
-      return "<tr><td>"+item.symbol+"</td><td>"+fmt(strategy.score)+"</td><td>"+item.regime+"</td><td>"+(strategy.action||"hold")+"</td><td>"+fmt(indicators.rsi14)+"</td><td>"+fmt(indicators.ema9)+" / "+fmt(indicators.ema21)+"</td></tr>";
+      return "<tr><td>"+esc(item.symbol)+"</td><td>"+fmt(strategy.score)+"</td><td>"+esc(item.regime)+"</td><td>"+esc(strategy.action||"hold")+"</td><td>"+fmt(indicators.rsi14)+"</td><td>"+fmt(indicators.ema9)+" / "+fmt(indicators.ema21)+"</td></tr>";
     }).join("")||"<tr><td colspan=6>No signals yet</td></tr>";
-    document.querySelector("#positions").innerHTML=positions.map(item=>"<p>"+item.symbol+": "+fmt(item.quantity)+" @ "+fmt(item.average_price)+" (mark "+fmt(item.mark_price)+")</p>").join("")||"No positions";
-    document.querySelector("#health").textContent=Object.entries(overview.feed_errors).map(([key,value])=>key+": "+value).join("\n")||"Feeds reporting normally";
-    document.querySelector("#automation").textContent="Status: "+(automation.enabled?"AUTO PAPER ON":"OFF")+"\n"+automation.events.slice(0,12).map(item=>item.time+" · "+item.type+" · "+item.symbol+" · "+item.detail).join("\n");
-    document.querySelector("#orders").textContent=orders.slice(0,10).map(item=>item.symbol+" "+item.side+" "+fmt(item.quantity)+" · "+item.status+" · "+fmt(item.fill_price)+" · "+item.reason).join("\n")||"No orders";
+    document.querySelector("#positions").innerHTML=positions.map(item=>"<p>"+esc(item.symbol)+": "+fmt(item.quantity)+" @ "+fmt(item.average_price)+" (mark "+fmt(item.mark_price)+")</p>").join("")||"No positions";
+    document.querySelector("#health").textContent=Object.entries(overview.feed_errors).map(([key,value])=>esc(key)+": "+esc(value)).join("\n")||"Feeds reporting normally";
+    document.querySelector("#automation").textContent="Status: "+(automation.enabled?"AUTO PAPER ON":"OFF")+"\n"+automation.events.slice(0,12).map(item=>esc(item.time)+" · "+esc(item.type)+" · "+esc(item.symbol)+" · "+esc(item.detail)).join("\n");
+    document.querySelector("#orders").textContent=orders.slice(0,10).map(item=>esc(item.symbol)+" "+esc(item.side)+" "+fmt(item.quantity)+" · "+esc(item.status)+" · "+fmt(item.fill_price)+" · "+esc(item.reason)).join("\n")||"No orders";
   }catch(error){document.querySelector("#health").textContent=error.message}
 }
 async function showBacktest(url){
