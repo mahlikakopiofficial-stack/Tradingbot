@@ -1,5 +1,5 @@
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import get_settings
 from app.db import load_runtime_state, save_runtime_state
@@ -38,7 +38,7 @@ class AutoTrader:
         self.events.insert(
             0,
             {
-                "time": datetime.now(timezone.utc).isoformat(),
+                "time": datetime.now(UTC).isoformat(),
                 "type": kind,
                 "symbol": symbol,
                 "detail": detail,
@@ -49,7 +49,7 @@ class AutoTrader:
     def process(self, snapshot):
         if not self.enabled or not snapshot.mid or snapshot.mid <= 0:
             return None
-        age = (datetime.now(timezone.utc) - snapshot.timestamp).total_seconds()
+        age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5:
             return None
 
