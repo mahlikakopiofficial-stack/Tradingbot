@@ -1,15 +1,63 @@
 from app.models import Signal
-from app.strategies.indicators import imbalance,trade_pressure
 from app.strategies.ensemble import EnsembleStrategy
+from app.strategies.indicators import imbalance, trade_pressure
+
+
 class StrategyEngine:
- def __init__(self):self.ensemble=EnsembleStrategy()
- def evaluate(self,s,prices=None):
-  d=imbalance(s.bid_depth,s.ask_depth) if s.depth_available else None
-  f=trade_pressure(s.trade_buy_volume,s.trade_sell_volume)
-  m,sp,v=s.mid,s.spread_bps,s.vwap
-  edge=max(-1,min(1,(m-v)/v*100)) if m and v else None
-  xs=[x for x in (d,f,edge) if x is not None];score=sum(xs)/len(xs) if xs else 0
-  regime="unknown" if sp is None else "wide-spread" if sp>20 else "normal-spread"
-  h=max(sp/2,1)/10000 if m and sp is not None else None
-  trend=self.ensemble.evaluate(prices or [],sp)
-  return Signal(symbol=s.symbol,asset_class=s.asset_class,score=max(-1,min(1,score)),regime=regime,components={"depth_imbalance":d,"trade_pressure":f,"vwap_edge":edge,"spread_bps":sp,"auto_strategy":trend},quote_bid=m*(1-h) if h else None,quote_ask=m*(1+h) if h else None,rationale=["Research signal only","Automatic strategy requires warm-up and risk approval"])
+    def __init__(self):
+        self.ensemble = EnsembleStrategy()
+
+    def evaluate(self, snapshot, prices=None):
+        depth_imbalance = (
+            imbalance(snapshot.bid_depth, snapshot.ask_depth)
+            if snapshot.depth_available
+            else None
+        )
+        flow_pressure = trade_pressure(
+            snapshot.trade_buy_volume, snapshot.trade_sell_volume
+        )
+        mid, spread, volume_weighted_price = (
+            snapshot.mid,
+            snapshot.spread_bps,
+            snapshot.vwap,
+        )
+        vwap_edge = (
+            max(-1, min(1, (mid - volume_weighted_price) / volume_weighted_price * 100))
+            if mid and volume_weighted_price
+            else None
+        )
+        components = [
+            value
+            for value in (depth_imbalance, flow_pressure, vwap_edge)
+            if value is not None
+        ]
+        score = sum(components) / len(components) if components else 0
+        regime = (
+            "unknown"
+            if spread is None
+            else "wide-spread"
+            if spread > 20
+            else "normal-spread"
+        )
+        half_spread = max(spread / 2, 1) / 10000 if mid and spread is not None else None
+        trend_signal = self.ensemble.evaluate(prices or [], spread)
+
+        return Signal(
+            symbol=snapshot.symbol,
+            asset_class=snapshot.asset_class,
+            score=max(-1, min(1, score)),
+            regime=regime,
+            components={
+                "depth_imbalance": depth_imbalance,
+                "trade_pressure": flow_pressure,
+                "vwap_edge": vwap_edge,
+                "spread_bps": spread,
+                "auto_strategy": trend_signal,
+            },
+            quote_bid=mid * (1 - half_spread) if half_spread else None,
+            quote_ask=mid * (1 + half_spread) if half_spread else None,
+            rationale=[
+                "Research signal only",
+                "Automatic strategy requires warm-up and risk approval",
+            ],
+        )
