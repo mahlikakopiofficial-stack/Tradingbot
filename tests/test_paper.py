@@ -174,3 +174,37 @@ def test_legacy_symbol_only_position_state_migrates_to_asset_namespace(monkeypat
     broker = PaperBroker()
     assert "forex:EURUSD" in broker.positions
     assert "EURUSD" not in broker.positions
+
+
+def test_fx_order_requires_explicit_quote_conversion(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "fx-missing-conversion.sqlite"))
+    broker = PaperBroker()
+    fx = MarketSnapshot(
+        symbol="EURGBP", asset_class="forex", bid=0.85, ask=0.851,
+        last=0.8505, timestamp=datetime.now(UTC), source="test"
+    )
+    request = PaperOrderRequest(
+        symbol="EURGBP", asset_class="forex", side="buy",
+        quantity=100, mode="paper"
+    )
+    with pytest.raises(ValueError, match="Missing quote-to-account conversion"):
+        broker.submit(request, fx)
+
+
+def test_fx_account_equity_uses_quote_conversion(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "fx-conversion.sqlite"))
+    broker = PaperBroker()
+    fx = MarketSnapshot(
+        symbol="USDJPY", asset_class="forex", bid=149.99, ask=150.01,
+        last=150.0, timestamp=datetime.now(UTC), source="test",
+        quote_to_account=1 / 150.0
+    )
+    request = PaperOrderRequest(
+        symbol="USDJPY", asset_class="forex", side="buy",
+        quantity=10, mode="paper"
+    )
+    broker.submit(request, fx)
+    assert broker.gross() < 20
+    assert broker.positions["forex:USDJPY"]["quote_to_account"] == pytest.approx(1 / 150.0)
