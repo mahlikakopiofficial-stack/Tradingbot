@@ -62,7 +62,7 @@ def test_resting_limit_expires(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "expiry.sqlite"))
     broker = PaperBroker()
-    order = broker.submit(limit_request(), snapshot())
+    broker.submit(limit_request(), snapshot())
     broker.pending_orders[0]["expires_at"] = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
     result = broker.process_pending(snapshot())
     assert result[0]["status"] == "expired"
