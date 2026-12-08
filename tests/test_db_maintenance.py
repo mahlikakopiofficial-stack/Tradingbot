@@ -27,3 +27,9 @@ def test_maintenance_prunes_old_telemetry_and_creates_backup(tmp_path, monkeypat
         assert connection.execute("SELECT COUNT(*) FROM equity").fetchone()[0] == 1
     with sqlite3.connect(backup) as connection:
         assert connection.execute("SELECT COUNT(*) FROM equity").fetchone()[0] == 1
+    restored = tmp_path / "restored.sqlite"
+    with sqlite3.connect(backup) as source, sqlite3.connect(restored) as target:
+        source.backup(target)
+    with sqlite3.connect(restored) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM equity").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM runtime_state").fetchone()[0] == 0
