@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,8 +55,11 @@ async def home():
 
 @app.get("/api/health")
 async def health():
+    status = "starting" if not market.latest and not market.errors else "ok"
+    if market.errors:
+        status = "degraded"
     return {
-        "status": "degraded" if market.errors else "ok",
+        "status": status,
         "paper_only": True,
         "auto_trading": auto.enabled,
         "timestamp": datetime.now(UTC),
@@ -168,7 +172,7 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
         return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    except Exception as exc:
+    except (RuntimeError, OSError, httpx.HTTPError) as exc:
         raise HTTPException(502, f"Historical crypto data unavailable: {exc}") from exc
 
 
@@ -183,5 +187,5 @@ async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
         return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    except Exception as exc:
+    except (RuntimeError, OSError) as exc:
         raise HTTPException(502, f"Historical FX data unavailable: {exc}") from exc
