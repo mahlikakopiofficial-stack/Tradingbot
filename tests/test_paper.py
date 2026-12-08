@@ -33,16 +33,16 @@ def test_paper_account_persists_and_can_close_during_lockout(tmp_path, monkeypat
     )
     entry = broker.submit(request, make_snapshot())
     assert entry["status"] == "filled"
-    assert broker.positions["BTCUSDT"]["quantity"] == 0.1
+    assert broker.positions["crypto:BTCUSDT"]["quantity"] == 0.1
 
     restored = PaperBroker()
-    assert restored.positions["BTCUSDT"]["quantity"] == 0.1
+    assert restored.positions["crypto:BTCUSDT"]["quantity"] == 0.1
     assert restored.cash == broker.cash
 
     restored.risk.locked = True
     exit_order = restored.close_position(make_snapshot(), "test_exit")
     assert exit_order["reason"] == "test_exit"
-    assert "BTCUSDT" not in restored.positions
+    assert "crypto:BTCUSDT" not in restored.positions
 
 
 def test_reversal_is_checked_as_new_opposite_exposure(tmp_path, monkeypatch):
@@ -50,7 +50,7 @@ def test_reversal_is_checked_as_new_opposite_exposure(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "reversal.db"))
     monkeypatch.setattr(settings, "max_position_notional", 150.0)
     broker = PaperBroker()
-    broker.positions["BTCUSDT"] = {
+    broker.positions["crypto:BTCUSDT"] = {
         "symbol": "BTCUSDT",
         "asset_class": "crypto",
         "quantity": 1.0,
@@ -114,7 +114,7 @@ def test_stale_snapshot_cannot_remark_open_position(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "stale.db"))
     broker = PaperBroker()
-    broker.positions["BTCUSDT"] = {
+    broker.positions["crypto:BTCUSDT"] = {
         "symbol": "BTCUSDT",
         "asset_class": "crypto",
         "quantity": 1.0,
@@ -127,4 +127,25 @@ def test_stale_snapshot_cannot_remark_open_position(tmp_path, monkeypatch):
         last=80.1, timestamp=datetime(2020, 1, 1, tzinfo=UTC), source="test"
     )
     assert broker.mark(stale) is False
-    assert broker.positions["BTCUSDT"]["mark_price"] == 100.0
+    assert broker.positions["crypto:BTCUSDT"]["mark_price"] == 100.0
+
+\n\ndef test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "namespaced.db"))
+    broker = PaperBroker()
+    crypto = make_snapshot()
+    forex = MarketSnapshot(
+        symbol="BTCUSDT", asset_class="forex", bid=99.9, ask=100.1,
+        last=100.0, timestamp=datetime.now(UTC), source="test"
+    )
+    for snapshot in (crypto, forex):
+        broker.submit(
+            PaperOrderRequest(
+                symbol=snapshot.symbol, asset_class=snapshot.asset_class,
+                side="buy", quantity=0.1, mode="paper"
+            ),
+            snapshot,
+        )
+    assert set(broker.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
+    restored = PaperBroker()
+    assert set(restored.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
