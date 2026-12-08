@@ -128,17 +128,18 @@ class AutoTrader:
         distance = atr * self.cfg.stop_atr_multiple
         if distance <= 0:
             return None
-        quantity = min(
-            allocation["risk_budget"] / distance,
-            self.cfg.max_position_notional / snapshot.mid,
-        )
-        if quantity <= 0:
-            return None
-        request = PaperOrderRequest(
-            symbol=snapshot.symbol, asset_class=snapshot.asset_class,
-            side=allocation["action"], quantity=quantity, mode="paper"
-        )
         try:
+            conversion = self.broker._conversion(snapshot)
+            quantity = min(
+                allocation["risk_budget"] / (distance * conversion),
+                self.cfg.max_position_notional / (snapshot.mid * conversion),
+            )
+            if quantity <= 0:
+                return None
+            request = PaperOrderRequest(
+                symbol=snapshot.symbol, asset_class=snapshot.asset_class,
+                side=allocation["action"], quantity=quantity, mode="paper"
+            )
             order = self.broker.submit(request, snapshot, reason="automatic_entry")
             fill = order.get("fill_price") or snapshot.mid
             direction = 1 if allocation["action"] == "buy" else -1
