@@ -48,7 +48,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 
 @app.get("/", response_class=HTMLResponse)
-async def home():
+def home():
     with open("app/static/index.html", encoding="utf-8") as page:
         return page.read()
 
