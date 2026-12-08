@@ -53,7 +53,9 @@ class PaperBroker:
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
             return False
-        position = self.positions.get(\n            self.position_key(snapshot.asset_class, snapshot.symbol)\n        )
+        position = self.positions.get(
+            self.position_key(snapshot.asset_class, snapshot.symbol)
+        )
         if position:
             position["mark_price"] = snapshot.mid
             self._persist(record_equity=True)
@@ -72,8 +74,9 @@ class PaperBroker:
         mark = snapshot.ask if request.side == "buy" else snapshot.bid
         if mark is None or mark <= 0:
             mark = snapshot.mid
+        position_key = self.position_key(request.asset_class, request.symbol)
         old = self.positions.get(
-            request.symbol,
+            position_key,
             {"quantity": 0.0, "average_price": 0.0, "mark_price": mark,
              "entry_fee_remaining": 0.0},
         )
@@ -199,7 +202,9 @@ class PaperBroker:
         return order
 
     def close_position(self, snapshot, reason):
-        position = self.positions.get(snapshot.symbol)
+        position = self.positions.get(
+            self.position_key(snapshot.asset_class, snapshot.symbol)
+        )
         if not position:
             raise ValueError("No open position")
         from app.models import PaperOrderRequest
