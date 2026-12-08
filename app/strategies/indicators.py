@@ -1,38 +1,101 @@
 import math
-def ema(v,n):
- if n<=0 or len(v)<n:return None
- a=2/(n+1);r=sum(v[:n])/n
- for x in v[n:]:r=a*x+(1-a)*r
- return r
-def rsi(v,n=14):
- if len(v)<n+1:return None
- d=[v[i]-v[i-1] for i in range(1,len(v))][-n:]
- g=sum(max(x,0) for x in d)/n;l=sum(max(-x,0) for x in d)/n
- return 100.0 if l==0 and g else 50.0 if l==0 else 100-100/(1+g/l)
-def atr_from_prices(v,n=14):
- if len(v)<n+1:return None
- return sum(abs(v[i]-v[i-1]) for i in range(len(v)-n,len(v)))/n
-def bollinger(v,n=20,k=2):
- if len(v)<n:return None
- x=v[-n:];m=sum(x)/n;s=math.sqrt(sum((z-m)**2 for z in x)/n)
- return {"middle":m,"upper":m+k*s,"lower":m-k*s}
-def macd(v,f=12,sl=26,sig=9):
- if len(v)<sl+sig:return None
- series=[ema(v[:i],f)-ema(v[:i],sl) for i in range(sl,len(v)+1)]
- line=series[-1];signal=ema(series,sig)
- return {"line":line,"signal":signal,"histogram":line-signal}
-def imbalance(b,a):
- if b is None or a is None or b+a<=0:return None
- return max(-1,min(1,(b-a)/(b+a)))
-def trade_pressure(b,s):
- t=b+s;return (b-s)/t if t>0 else None
-def vwap(p,q):
- t=sum(q)
- return sum(x*y for x,y in zip(p,q))/t if p and len(p)==len(q) and t>0 else None
-def zscore(x,h):
- if len(h)<3:return None
- m=sum(h)/len(h);s=math.sqrt(sum((z-m)**2 for z in h)/(len(h)-1))
- return (x-m)/s if s else None
-def realized_volatility(r):
- if len(r)<2:return None
- m=sum(r)/len(r);return math.sqrt(sum((x-m)**2 for x in r)/(len(r)-1))
+
+
+def ema(values, period):
+    if period <= 0 or len(values) < period:
+        return None
+    alpha = 2 / (period + 1)
+    result = sum(values[:period]) / period
+    for value in values[period:]:
+        result = alpha * value + (1 - alpha) * result
+    return result
+
+
+def rsi(values, period=14):
+    if len(values) < period + 1:
+        return None
+    changes = [
+        values[index] - values[index - 1]
+        for index in range(1, len(values))
+    ][-period:]
+    gains = sum(max(change, 0) for change in changes) / period
+    losses = sum(max(-change, 0) for change in changes) / period
+    if losses == 0 and gains:
+        return 100.0
+    if losses == 0:
+        return 50.0
+    return 100 - 100 / (1 + gains / losses)
+
+
+def atr_from_prices(values, period=14):
+    if len(values) < period + 1:
+        return None
+    changes = [
+        abs(values[index] - values[index - 1])
+        for index in range(len(values) - period, len(values))
+    ]
+    return sum(changes) / period
+
+
+def bollinger(values, period=20, deviations=2):
+    if len(values) < period:
+        return None
+    sample = values[-period:]
+    middle = sum(sample) / period
+    standard_deviation = math.sqrt(
+        sum((value - middle) ** 2 for value in sample) / period
+    )
+    return {
+        "middle": middle,
+        "upper": middle + deviations * standard_deviation,
+        "lower": middle - deviations * standard_deviation,
+    }
+
+
+def macd(values, fast=12, slow=26, signal_period=9):
+    if len(values) < slow + signal_period:
+        return None
+    series = [
+        ema(values[:index], fast) - ema(values[:index], slow)
+        for index in range(slow, len(values) + 1)
+    ]
+    line = series[-1]
+    signal = ema(series, signal_period)
+    return {"line": line, "signal": signal, "histogram": line - signal}
+
+
+def imbalance(bid_depth, ask_depth):
+    if bid_depth is None or ask_depth is None or bid_depth + ask_depth <= 0:
+        return None
+    return max(-1, min(1, (bid_depth - ask_depth) / (bid_depth + ask_depth)))
+
+
+def trade_pressure(buy_volume, sell_volume):
+    total = buy_volume + sell_volume
+    return (buy_volume - sell_volume) / total if total > 0 else None
+
+
+def vwap(prices, quantities):
+    total_quantity = sum(quantities)
+    if prices and len(prices) == len(quantities) and total_quantity > 0:
+        return sum(price * quantity for price, quantity in zip(prices, quantities)) / total_quantity
+    return None
+
+
+def zscore(value, history):
+    if len(history) < 3:
+        return None
+    mean = sum(history) / len(history)
+    standard_deviation = math.sqrt(
+        sum((item - mean) ** 2 for item in history) / (len(history) - 1)
+    )
+    return (value - mean) / standard_deviation if standard_deviation else None
+
+
+def realized_volatility(returns):
+    if len(returns) < 2:
+        return None
+    mean = sum(returns) / len(returns)
+    return math.sqrt(
+        sum((value - mean) ** 2 for value in returns) / (len(returns) - 1)
+    )
