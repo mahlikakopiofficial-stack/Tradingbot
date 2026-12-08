@@ -9,10 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Fetch the branch ref. Connector-generated event SHAs may not be advertised
+          # by Git transport even though the Contents API can read the committed files.
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: python -m pip install -U pip
       - run: pip install -e ".[dev]"
       - run: ruff check app tests
-      - run: pytest
+      - run: pytest -q
