@@ -21,6 +21,7 @@ class MarketSnapshot(BaseModel):
     trade_buy_volume: float = 0
     trade_sell_volume: float = 0
     vwap: float | None = None
+    quote_to_account: float | None = Field(default=None, gt=0)
 
     @property
     def mid(self):
