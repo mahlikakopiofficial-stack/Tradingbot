@@ -13,6 +13,9 @@ class FakeBroker:
         return f"{asset_class}:{symbol.upper()}"
     def equity(self):
         return 10000
+    @staticmethod
+    def _conversion(snapshot):
+        return snapshot.quote_to_account or 1.0
     def submit(self, request, snapshot, reason=""):
         self.calls.append((request, reason))
         return {"status": "filled", "fill_price": snapshot.mid}
@@ -47,3 +50,27 @@ def test_batch_records_separate_crypto_and_forex_histories(tmp_path, monkeypatch
     assert "forex:SAME" in trader.history
     assert len(trader.history["crypto:SAME"]) == 1
     assert len(trader.history["forex:SAME"]) == 1
+
+
+def test_auto_trader_sizes_fx_in_account_currency(monkeypatch, tmp_path):
+    from app.config import get_settings
+    settings = get_settings()
+    monkeypatch.setattr(settings, "auto_trade_enabled", True)
+    monkeypatch.setattr(settings, "paper_only", True)
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "auto-fx.db"))
+    monkeypatch.setattr("app.auto_trader.load_runtime_state", lambda key, default=None: default)
+    monkeypatch.setattr("app.auto_trader.save_runtime_state", lambda key, payload: None)
+    broker = FakeBroker()
+    trader = AutoTrader(broker)
+    trader.enabled = True
+    trader.strategy.evaluate = lambda prices, spread_bps=None: {
+        "ready": True, "action": "buy", "score": 0.9,
+        "indicators": {"atr14_proxy": 1.0},
+    }
+    snapshot = MarketSnapshot(
+        symbol="USDJPY", asset_class="forex", bid=149.99, ask=150.01,
+        last=150.0, timestamp=datetime.now(UTC), quote_to_account=1 / 150
+    )
+    result = trader.process(snapshot)
+    assert result["action"] == "entry"
+    assert broker.calls[0][0].quantity > 100
