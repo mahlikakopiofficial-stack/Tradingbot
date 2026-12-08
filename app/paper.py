@@ -83,7 +83,7 @@ class PaperBroker:
         signed = request.quantity * (1 if request.side == "buy" else -1)
         old_quantity = float(old["quantity"])
         new_quantity = old_quantity + signed
-        old_notional = abs(old_quantity * mark)
+        old_notional = abs(old_quantity * float(old.get("mark_price", mark)))
         projected_notional = abs(new_quantity * mark)
 
         # Any increase in exposure, including crossing through zero into a
