@@ -1,6 +1,6 @@
 import pytest
 
-from app.forex import forex_pip_size, forex_pip_value_per_unit, forex_units_for_paper_risk
+from app.forex import (forex_pip_size, forex_pip_value_per_unit, forex_units_for_paper_risk, fx_quote_to_account)
 from app.portfolio import allocate_signal_budgets
 
 
@@ -54,3 +54,10 @@ def test_fx_units_respect_notional_cap():
         "EURUSD", 10000, 0.0025, 20, 1.08, max_notional=1000
     )
     assert units <= 1000 / 1.08
+
+
+def test_fx_quote_conversion_and_missing_cross_rate():
+    assert fx_quote_to_account("EURUSD", 1.08, "USD") == 1.0
+    assert fx_quote_to_account("USDJPY", 150.0, "USD") == pytest.approx(1 / 150.0)
+    assert fx_quote_to_account("EURGBP", 0.85, "USD") is None
+    assert fx_quote_to_account("EURGBP", 0.85, "USD", {"GBPUSD": 1.27}) == 1.27
