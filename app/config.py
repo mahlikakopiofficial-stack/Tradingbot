@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,8 +33,8 @@ class Settings(BaseSettings):
     taker_fee_bps: float = 6
     maker_fee_bps: float = 2
     sim_slippage_bps: float = 2
-    paper_limit_order_ttl_seconds: int = 300
-    paper_fill_participation_rate: float = 0.10
+    paper_limit_order_ttl_seconds: int = Field(default=300, gt=0, le=86400)
+    paper_fill_participation_rate: float = Field(default=0.10, gt=0, le=1)
 
     crypto_symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT"
     fx_provider: str = "manual"
