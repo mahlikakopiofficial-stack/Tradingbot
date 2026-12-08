@@ -1,0 +1,56 @@
+# Project completion and readiness audit
+
+Updated: 2026-12-08
+
+## Implemented in the repository
+
+- Read-only public Bybit Spot market snapshots, reconstructed order-book updates and completed-candle history.
+- Read-only MetaTrader 5 quote and historical-rate adapter; adapter calls run off the asyncio event loop.
+- Indicator/ensemble research signals, historical backtesting and sequential walk-forward evaluation.
+- Paper account with persisted positions, fees, simulated slippage, equity history and risk lockouts.
+- Cross-asset namespaced position identity so equal crypto/FX symbols cannot collide.
+- Batch portfolio risk allocation wired into automatic paper sizing.
+- Automatic paper entries are disabled by default and can only submit simulated orders.
+- Persistent resting paper limit orders with expiry, cancellation, restart persistence and depth-capped partial fills.
+- Simulated resting fills use the current executable quote and maker-fee assumption. This is an approximation, not queue simulation.
+- FX quote-to-account conversion for USD-quoted and USD-base pairs; unsupported cross pairs without a supplied conversion are blocked.
+- Crypto scope is Bybit Spot and long-only. Borrowing, margin shorts, perpetual funding and derivatives are deliberately not represented.
+- SQLite backup utility plus automated backup/restore regression coverage.
+- Health, risk, readiness, portfolio, automation, orders and positions APIs.
+- Windows setup script creates a local virtual environment, copies .env.example to .env only if missing, installs dev dependencies and runs checks.
+
+## Configuration files
+
+- .env.example is tracked and contains safe non-secret defaults.
+- The local .env file is ignored by Git and should be created by copying the example. The setup script does this without overwriting an existing local file.
+- PAPER_ONLY=true and AUTO_TRADE_ENABLED=false are the safe defaults.
+- No exchange or broker credentials are required or supported for order execution.
+
+## Explicit model limitations
+
+- The limit fill model does not simulate queue priority, hidden liquidity, venue matching engines, or guaranteed fills.
+- Market orders use simplified spread/slippage assumptions and do not guarantee realistic execution under thin liquidity.
+- The crypto model is Spot-only, long-only; it does not model borrow, margin, funding, perpetual swaps or futures.
+- FX conversion is supported for pairs quoted in the account currency or with the account currency as base; other crosses need an independently supplied conversion rate.
+- Broker-specific contract sizes, minimum lots and tick-size rules are not yet exhaustively mapped.
+- Strategy indicators are research signals, not evidence of profitability.
+
+## External validation still required
+
+These tasks cannot be honestly certified by hosted Linux unit tests alone:
+
+1. Run scripts/setup_windows.ps1 on the target Windows PC.
+2. Verify MT5 is installed and logged into a demo environment, then test actual broker symbol names/suffixes and read-only quotes/history.
+3. Run a multi-hour feed/reconnect/restart soak test on the target PC.
+4. Open the dashboard in a real browser and perform an end-to-end interaction check.
+5. Perform a backup/restore drill against the actual target database file.
+6. Confirm any FX account currency and cross-rate conversion inputs before enabling FX paper research.
+
+## Safe configuration workflow
+
+1. Complete the Windows setup and review /api/readiness, /api/health and /api/risk.
+2. Keep automatic entries disabled while verifying data and accounting.
+3. Run historical and walk-forward research using completed candles.
+4. Review simulator behavior and model limitations before any later configuration decisions.
+
+This repository is a local educational paper simulator, not a live trading system. No live order execution is implemented.
