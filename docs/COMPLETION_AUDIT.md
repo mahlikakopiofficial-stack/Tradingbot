@@ -14,7 +14,7 @@ Updated: 2026-12-08
 - Persistent resting paper limit orders with expiry, cancellation, restart persistence and depth-capped partial fills.
 - Simulated resting fills use the current executable quote and maker-fee assumption. This is an approximation, not queue simulation.
 - FX quote-to-account conversion for USD-quoted and USD-base pairs; unsupported cross pairs without a supplied conversion are blocked.
-- Crypto scope is Bybit Spot and long-only. Borrowing, margin shorts, perpetual funding and derivatives are deliberately not represented.
+- Crypto scope is Bybit Spot and long-only, with USDT treated as USD-equivalent for paper accounting. Borrowing, margin shorts, perpetual funding and derivatives are deliberately not represented. FX swap/rollover financing and leveraged contract mechanics are also not modelled.
 - SQLite backup utility plus automated backup/restore regression coverage.
 - Health, risk, readiness, portfolio, automation, orders and positions APIs.
 - Windows setup script creates a local virtual environment, copies .env.example to .env only if missing, installs dev dependencies and runs checks.
