@@ -15,7 +15,9 @@ An independent **crypto + forex market research and paper-trading simulator**. I
 - Risk guardrails: per-position notional, gross exposure, per-trade risk, daily loss lockout and stale-data rejection.
 - OHLCV historical backtesting with next-bar execution, true-range ATR, fees, slippage, trade ledger, equity curve and drawdown metrics.
 - Sequential out-of-sample walk-forward research endpoint (no automatic parameter fitting).
-- Paper-only multi-signal risk-budget allocator and FX pip-value/position-sizing helpers.
+- Portfolio risk-budget allocation is integrated into batch automatic paper sizing; crypto and forex symbols are namespaced independently.
+- Risk/readiness endpoints expose lockout state and later-configuration prerequisites.
+- FX pip-value/position-sizing helpers.
 - SQLite telemetry retention and consistent backup utility.
 - Local FastAPI dashboard and JSON API.
 - Unit tests and GitHub Actions CI.
@@ -107,7 +109,9 @@ The risk controls are safeguards for the simulator, not guarantees against loss 
 | `POST /api/paper/order` | Submit a manual simulated order |
 | `POST /api/backtest` | Backtest supplied OHLCV JSON |
 | `POST /api/backtest/walk-forward` | Sequential out-of-sample paper research |
-| `GET /api/portfolio/allocation` | Indicative paper risk-budget allocation (not orders) |
+| `GET /api/portfolio/allocation` | Portfolio allocation preview used by automatic paper sizing |
+| `GET /api/risk` | Daily risk and portfolio guardrail status |
+| `GET /api/readiness` | Feed and external configuration readiness checklist |
 | `GET /api/backtest/bybit/{symbol}` | Fetch Bybit candles and backtest |
 | `GET /api/backtest/mt5/{symbol}` | Fetch MT5 candles and backtest |
 
