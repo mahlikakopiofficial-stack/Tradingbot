@@ -91,3 +91,32 @@ def load_runtime_state(key, default=None):
             "SELECT payload FROM runtime_state WHERE key=?", (key,)
         ).fetchone()
     return json.loads(row["payload"]) if row else default
+
+
+def maintain_database(retain_days=180, backup_path=None):
+    """Prune high-volume telemetry and optionally create a consistent SQLite backup."""
+    from datetime import timedelta
+    from pathlib import Path
+
+    retain_days = int(retain_days)
+    if retain_days < 30:
+        raise ValueError("retain_days must be at least 30")
+    cutoff = (datetime.now(UTC) - timedelta(days=retain_days)).isoformat()
+    source_path = get_settings().db_path
+    with connect() as connection:
+        connection.execute("DELETE FROM snapshots WHERE ts < ?", (cutoff,))
+        connection.execute("DELETE FROM equity WHERE ts < ?", (cutoff,))
+        connection.commit()
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        if backup_path:
+            destination = Path(backup_path)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with sqlite3.connect(destination) as backup:
+                connection.backup(backup)
+    return {
+        "paper_only": True,
+        "retain_days": retain_days,
+        "cutoff": cutoff,
+        "database_path": str(source_path),
+        "backup_path": str(backup_path) if backup_path else None,
+    }

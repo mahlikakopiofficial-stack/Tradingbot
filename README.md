@@ -14,6 +14,9 @@ An independent **crypto + forex market research and paper-trading simulator**. I
 - Paper account with fee/slippage simulation, mark-to-market equity and SQLite persistence.
 - Risk guardrails: per-position notional, gross exposure, per-trade risk, daily loss lockout and stale-data rejection.
 - OHLCV historical backtesting with next-bar execution, true-range ATR, fees, slippage, trade ledger, equity curve and drawdown metrics.
+- Sequential out-of-sample walk-forward research endpoint (no automatic parameter fitting).
+- Paper-only multi-signal risk-budget allocator and FX pip-value/position-sizing helpers.
+- SQLite telemetry retention and consistent backup utility.
 - Local FastAPI dashboard and JSON API.
 - Unit tests and GitHub Actions CI.
 
@@ -103,8 +106,24 @@ The risk controls are safeguards for the simulator, not guarantees against loss 
 | `GET /api/equity` | Paper equity history |
 | `POST /api/paper/order` | Submit a manual simulated order |
 | `POST /api/backtest` | Backtest supplied OHLCV JSON |
+| `POST /api/backtest/walk-forward` | Sequential out-of-sample paper research |
+| `GET /api/portfolio/allocation` | Indicative paper risk-budget allocation (not orders) |
 | `GET /api/backtest/bybit/{symbol}` | Fetch Bybit candles and backtest |
 | `GET /api/backtest/mt5/{symbol}` | Fetch MT5 candles and backtest |
+
+## Research and data maintenance
+
+Walk-forward research requires enough chronologically ordered candles for at least one training/test window. Example request body:
+
+```json
+{"candles": [], "train_bars": 300, "test_bars": 100, "step_bars": 100}
+```
+
+The walk-forward helper reports sequential test windows; it does not optimize strategy parameters. Each test window is independently initialized, so the results are not a continuous portfolio simulation.
+
+FX pip helpers in `app/forex.py` require an explicit quote-currency-to-account-currency conversion for non-matching account currencies. They are research utilities and are not wired to live orders.
+
+Database maintenance is an explicit offline operation. Call `maintain_database(retain_days=180, backup_path="backups/mahlika.sqlite")` from a controlled maintenance script after stopping application writes. Orders and runtime state are retained; only old snapshots and equity telemetry are pruned. Keep backups outside the repository and verify restore procedures.
 
 ## Tests
 

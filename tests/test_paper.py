@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from app.config import get_settings
+from app.market.bybit import BybitPublic
 from app.models import MarketSnapshot, PaperOrderRequest
 from app.paper import PaperBroker
 
@@ -30,13 +33,143 @@ def test_paper_account_persists_and_can_close_during_lockout(tmp_path, monkeypat
     )
     entry = broker.submit(request, make_snapshot())
     assert entry["status"] == "filled"
-    assert broker.positions["BTCUSDT"]["quantity"] == 0.1
+    assert broker.positions["crypto:BTCUSDT"]["quantity"] == 0.1
 
     restored = PaperBroker()
-    assert restored.positions["BTCUSDT"]["quantity"] == 0.1
+    assert restored.positions["crypto:BTCUSDT"]["quantity"] == 0.1
     assert restored.cash == broker.cash
 
     restored.risk.locked = True
     exit_order = restored.close_position(make_snapshot(), "test_exit")
     assert exit_order["reason"] == "test_exit"
-    assert "BTCUSDT" not in restored.positions
+    assert "crypto:BTCUSDT" not in restored.positions
+
+
+def test_reversal_is_checked_as_new_opposite_exposure(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "reversal.db"))
+    monkeypatch.setattr(settings, "max_position_notional", 150.0)
+    broker = PaperBroker()
+    broker.positions["crypto:BTCUSDT"] = {
+        "symbol": "BTCUSDT",
+        "asset_class": "crypto",
+        "quantity": 1.0,
+        "average_price": 100.0,
+        "mark_price": 100.0,
+        "entry_fee_remaining": 0.0,
+    }
+    request = PaperOrderRequest(
+        symbol="BTCUSDT", asset_class="crypto", side="sell",
+        quantity=3.0, mode="paper"
+    )
+    with pytest.raises(ValueError, match="Maximum per-symbol"):
+        broker.submit(request, make_snapshot())
+
+
+def test_non_crossing_limit_is_rejected_not_left_orphaned(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "limit.db"))
+    broker = PaperBroker()
+    request = PaperOrderRequest(
+        symbol="BTCUSDT", asset_class="crypto", side="buy",
+        quantity=0.1, order_type="limit", limit_price=90.0, mode="paper"
+    )
+    with pytest.raises(ValueError, match="Resting limit"):
+        broker.submit(request, make_snapshot())
+
+
+def test_realized_pnl_is_net_of_entry_and_exit_fees(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "fees.db"))
+    monkeypatch.setattr(settings, "taker_fee_bps", 10.0)
+    broker = PaperBroker()
+    broker.submit(
+        PaperOrderRequest(symbol="BTCUSDT", asset_class="crypto",
+                          side="buy", quantity=1.0, mode="paper"),
+        make_snapshot(),
+    )
+    exit_snapshot = MarketSnapshot(
+        symbol="BTCUSDT", asset_class="crypto", bid=109.9, ask=110.1,
+        last=110.0, timestamp=datetime.now(UTC), source="test"
+    )
+    broker.close_position(exit_snapshot, "take_profit")
+    assert broker.realized < 10.0
+    assert broker.realized > 9.0
+
+
+def test_bybit_book_updates_apply_snapshot_delta_and_delete_levels():
+    book = {}
+    BybitPublic._apply_levels(book, [["100", "2"], ["99", "1"]])
+    BybitPublic._apply_levels(book, [["100", "3"], ["99", "0"], ["98", "4"]])
+    assert book == {100.0: 3.0, 98.0: 4.0}
+
+
+def test_bybit_interval_end_handles_calendar_periods():
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    assert BybitPublic._interval_end(start, "M") == datetime(2027, 1, 1, tzinfo=UTC)
+    assert BybitPublic._interval_end(start, "D") == datetime(2026, 12, 2, tzinfo=UTC)
+
+
+def test_stale_snapshot_cannot_remark_open_position(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "stale.db"))
+    broker = PaperBroker()
+    broker.positions["crypto:BTCUSDT"] = {
+        "symbol": "BTCUSDT",
+        "asset_class": "crypto",
+        "quantity": 1.0,
+        "average_price": 100.0,
+        "mark_price": 100.0,
+        "entry_fee_remaining": 0.0,
+    }
+    stale = MarketSnapshot(
+        symbol="BTCUSDT", asset_class="crypto", bid=80.0, ask=80.2,
+        last=80.1, timestamp=datetime(2020, 1, 1, tzinfo=UTC), source="test"
+    )
+    assert broker.mark(stale) is False
+    assert broker.positions["crypto:BTCUSDT"]["mark_price"] == 100.0
+
+
+
+def test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "namespaced.db"))
+    broker = PaperBroker()
+    crypto = make_snapshot()
+    forex = MarketSnapshot(
+        symbol="BTCUSDT", asset_class="forex", bid=99.9, ask=100.1,
+        last=100.0, timestamp=datetime.now(UTC), source="test"
+    )
+    for snapshot in (crypto, forex):
+        broker.submit(
+            PaperOrderRequest(
+                symbol=snapshot.symbol, asset_class=snapshot.asset_class,
+                side="buy", quantity=0.1, mode="paper"
+            ),
+            snapshot,
+        )
+    assert set(broker.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
+    restored = PaperBroker()
+    assert set(restored.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
+
+
+def test_legacy_symbol_only_position_state_migrates_to_asset_namespace(monkeypatch):
+    legacy = {
+        "cash": 9000,
+        "positions": {
+            "EURUSD": {
+                "symbol": "EURUSD", "asset_class": "forex", "quantity": 100,
+                "average_price": 1.1, "mark_price": 1.1,
+                "entry_fee_remaining": 0.0,
+            }
+        },
+        "realized": 0,
+        "risk": {},
+    }
+    monkeypatch.setattr(
+        "app.paper.load_runtime_state",
+        lambda key, default=None: legacy if key == "paper_broker" else default,
+    )
+    broker = PaperBroker()
+    assert "forex:EURUSD" in broker.positions
+    assert "EURUSD" not in broker.positions

@@ -14,7 +14,9 @@ from app.db import equity_history, list_orders
 from app.market.service import MarketService
 from app.models import PaperOrderRequest
 from app.paper import PaperBroker
+from app.portfolio import allocate_signal_budgets
 from app.strategies.engine import StrategyEngine
+from app.walkforward import walk_forward
 
 cfg = get_settings()
 market = MarketService()
@@ -55,8 +57,9 @@ def home():
 
 @app.get("/api/health")
 async def health():
+    stale_feeds = market.stale_keys()
     status = "starting" if not market.latest and not market.errors else "ok"
-    if market.errors:
+    if market.errors or stale_feeds:
         status = "degraded"
     return {
         "status": status,
@@ -64,6 +67,7 @@ async def health():
         "auto_trading": auto.enabled,
         "timestamp": datetime.now(UTC),
         "feed_errors": market.errors,
+        "stale_feeds": stale_feeds,
     }
 
 
@@ -78,6 +82,7 @@ async def overview():
         "auto_trading": auto.enabled,
         "market_count": len(market.latest),
         "feed_errors": market.errors,
+        "stale_feeds": market.stale_keys(),
     }
 
 
@@ -110,6 +115,24 @@ async def automation():
         "strategy": "EMA 9/21 + RSI 14 + MACD + Bollinger; sampled-quote ATR exits",
         "persistence": "SQLite runtime state",
     }
+
+
+@app.get("/api/portfolio/allocation")
+async def portfolio_allocation():
+    candidates = []
+    for snapshot in market.latest.values():
+        key = f"{snapshot.asset_class}:{snapshot.symbol}"
+        prices = list(auto.history.get(key, []))
+        signal = auto.strategy.evaluate(prices, spread_bps=snapshot.spread_bps)
+        candidates.append({
+            "symbol": snapshot.symbol,
+            "asset_class": snapshot.asset_class,
+            "action": signal["action"],
+            "score": signal["score"],
+        })
+    return allocate_signal_budgets(
+        candidates, broker.equity(), cfg.risk_per_trade, max_positions=5
+    )
 
 
 @app.get("/api/orders")
@@ -151,6 +174,28 @@ def _run_backtest(candles):
         target_atr_multiple=cfg.target_atr_multiple,
         trailing_atr_multiple=cfg.trailing_atr_multiple,
     )
+
+
+@app.post("/api/backtest/walk-forward")
+async def backtest_walk_forward(payload: dict):
+    try:
+        return walk_forward(
+            payload.get("candles"),
+            train_bars=payload.get("train_bars", 300),
+            test_bars=payload.get("test_bars", 100),
+            step_bars=payload.get("step_bars"),
+            min_train_bars=payload.get("min_train_bars", 100),
+            initial_equity=cfg.initial_equity,
+            risk_per_trade=cfg.risk_per_trade,
+            max_position_notional=cfg.max_position_notional,
+            fee_bps=cfg.taker_fee_bps,
+            slippage_bps=cfg.sim_slippage_bps,
+            stop_atr_multiple=cfg.stop_atr_multiple,
+            target_atr_multiple=cfg.target_atr_multiple,
+            trailing_atr_multiple=cfg.trailing_atr_multiple,
+        )
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/backtest")
