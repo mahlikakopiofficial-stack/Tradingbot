@@ -25,6 +25,14 @@ class MarketService:
             save_snapshot(snapshot)
             self.last_persist[key] = now
 
+    def stale_keys(self, max_age_seconds=20):
+        now = time.time()
+        return [
+            key for key, snapshot in self.latest.items()
+            if (now - snapshot.timestamp.timestamp()) > max_age_seconds
+            or (now - snapshot.timestamp.timestamp()) < -5
+        ]
+
     async def _one(self, symbol, asset, adapter):
         key = f"{asset}:{symbol}"
         try:
