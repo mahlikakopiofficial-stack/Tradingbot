@@ -27,11 +27,18 @@ engine = StrategyEngine()
 
 async def automation_loop():
     while True:
-        snapshots = list(market.latest.values())
-        for snapshot in snapshots:
-            broker.mark(snapshot)
-            broker.process_pending(snapshot)
-        auto.process_batch(snapshots)
+        try:
+            snapshots = list(market.latest.values())
+            for snapshot in snapshots:
+                broker.mark(snapshot)
+                broker.process_pending(snapshot)
+            auto.process_batch(snapshots)
+        except Exception as exc:  # noqa: BLE001 - keep monitoring loop alive after transient faults
+            auto.event("loop_error", "system", str(exc))
+            try:
+                auto._persist()
+            except Exception:  # noqa: BLE001 - persistence failure is surfaced by health/readiness
+                pass
         await asyncio.sleep(5)
 
 
