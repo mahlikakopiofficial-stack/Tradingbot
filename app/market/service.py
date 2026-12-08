@@ -29,7 +29,7 @@ class MarketService:
         key = f"{asset}:{symbol}"
         try:
             await self._store(await adapter.snapshot(symbol))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - adapter errors are vendor-specific
             self.errors[key] = str(exc)
 
     async def _crypto_loop(self, symbol):
@@ -39,7 +39,7 @@ class MarketService:
                 await self.crypto.stream(symbol, self._store)
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - reconnect after transport/vendor errors
                 self.errors[key] = str(exc)
                 await asyncio.sleep(5)
 
