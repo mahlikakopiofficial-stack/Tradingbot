@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from app.config import get_settings
 from app.db import save_snapshot
@@ -11,6 +12,7 @@ class MarketService:
         self.cfg = get_settings()
         self.latest = {}
         self.errors = {}
+        self.last_persist = {}
         self.crypto = BybitPublic()
         self.fx = MT5ReadOnly()
 
@@ -18,7 +20,10 @@ class MarketService:
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
         self.latest[key] = snapshot
         self.errors.pop(key, None)
-        save_snapshot(snapshot)
+        now = time.monotonic()
+        if now - self.last_persist.get(key, 0.0) >= 5:
+            save_snapshot(snapshot)
+            self.last_persist[key] = now
 
     async def _one(self, symbol, asset, adapter):
         key = f"{asset}:{symbol}"
@@ -26,6 +31,17 @@ class MarketService:
             await self._store(await adapter.snapshot(symbol))
         except Exception as exc:
             self.errors[key] = str(exc)
+
+    async def _crypto_loop(self, symbol):
+        key = f"crypto:{symbol}"
+        while True:
+            try:
+                await self.crypto.stream(symbol, self._store)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self.errors[key] = str(exc)
+                await asyncio.sleep(5)
 
     async def _fx_loop(self):
         while True:
@@ -38,7 +54,7 @@ class MarketService:
         jobs = []
         for symbol in self.cfg.symbols("crypto"):
             await self._one(symbol, "crypto", self.crypto)
-            jobs.append(asyncio.create_task(self.crypto.run_stream(symbol, self._store)))
+            jobs.append(asyncio.create_task(self._crypto_loop(symbol)))
         if self.cfg.fx_provider.lower() == "mt5":
             jobs.append(asyncio.create_task(self._fx_loop()))
         else:
