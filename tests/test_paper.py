@@ -129,7 +129,9 @@ def test_stale_snapshot_cannot_remark_open_position(tmp_path, monkeypatch):
     assert broker.mark(stale) is False
     assert broker.positions["crypto:BTCUSDT"]["mark_price"] == 100.0
 
-\n\ndef test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path, monkeypatch):
+
+
+def test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "namespaced.db"))
     broker = PaperBroker()
