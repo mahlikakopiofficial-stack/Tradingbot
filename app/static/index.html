@@ -33,9 +33,26 @@
   <section><h2>Automatic paper activity</h2><div id="automation">Loading…</div></section>
   <section>
     <h2>Historical backtest</h2>
-    <p>Paste at least 40 chronological OHLCV candles as a JSON array. Fees and slippage are included.</p>
+    <p>Fetch public crypto candles from Bybit, or read historical FX candles from a local MT5 terminal. These endpoints only retrieve data and simulate results.</p>
+    <div class="backtest-controls">
+      <input id="backtest-symbol" value="BTCUSDT" aria-label="Symbol">
+      <select id="backtest-interval">
+        <option value="1">1 minute</option><option value="5">5 minutes</option>
+        <option value="15" selected>15 minutes</option><option value="30">30 minutes</option>
+        <option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option>
+      </select>
+      <button id="run-bybit" type="button">Fetch Bybit &amp; backtest</button>
+    </div>
+    <div class="backtest-controls">
+      <input id="mt5-symbol" value="EURUSD" aria-label="MT5 FX symbol">
+      <select id="mt5-timeframe">
+        <option>M1</option><option>M5</option><option selected>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option>
+      </select>
+      <button id="run-mt5" type="button">Fetch MT5 FX &amp; backtest</button>
+    </div>
+    <p>Or paste at least 40 chronological OHLCV candles as a JSON array:</p>
     <textarea id="backtest-input" rows="8" placeholder='[{"timestamp":"2026-01-01T00:00:00Z","open":100,"high":101,"low":99,"close":100.5,"volume":500}]'></textarea>
-    <button id="run-backtest" type="button">Run paper backtest</button>
+    <button id="run-backtest" type="button">Run pasted-data backtest</button>
     <pre id="backtest-result"></pre>
   </section>
   <section>
