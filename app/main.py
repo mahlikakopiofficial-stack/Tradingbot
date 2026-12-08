@@ -37,8 +37,8 @@ async def automation_loop():
             auto.event("loop_error", "system", str(exc))
             try:
                 auto._persist()
-            except Exception:  # noqa: BLE001 - persistence failure is surfaced by health/readiness
-                pass
+            except Exception as persist_exc:  # noqa: BLE001 - keep the monitoring loop alive
+                auto.event("persistence_error", "system", str(persist_exc))
         await asyncio.sleep(5)
 
 
