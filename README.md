@@ -1,8 +1,116 @@
 # MAHLIKA Institutional Trader
-Independent crypto + forex market monitoring and paper trading. No connection to other trading bots. Live execution is not implemented.
-Includes Bybit public market data, optional read-only MT5 FX quotes, EMA/RSI/MACD/Bollinger/sampled-ATR indicators, ensemble strategy, automatic paper entries and exits, risk limits, SQLite audit, FastAPI dashboard, tests and CI.
-Auto entries use EMA 9/21 trend and MACD confirmation with RSI and spread filters. Exits use stop loss, take profit, trailing stop and opposite signals. The five-second sampled ATR is a proxy, not true candle ATR.
-Windows setup: install Python 3.11+, create venv, install with pip install -e ".[dev]", copy .env.example to .env, keep PAPER_ONLY=true, run uvicorn app.main:app --reload. MT5 requires the desktop terminal on the same machine and FX_PROVIDER=mt5. See docs/STRATEGIES.md for limitations.
 
+An independent **crypto + forex market research and paper-trading simulator**. It is kept separate from every other repository and bot. It has no live order-routing implementation, no broker trading credentials, and no endpoint capable of placing real orders.
 
-Development note: automatic entries and exits are paper-only and remain under validation. CI status must be green before local setup.
+> **Simulation only.** This software is an educational engineering project, not a recommendation to trade. Simulated results are not evidence of future returns.
+
+## Included
+
+- Public Bybit Spot order-book monitoring over REST + WebSocket.
+- Optional MetaTrader 5 read-only FX quotes and historical rates.
+- EMA, RSI, MACD, Bollinger Bands, sampled quote ATR, order-book imbalance, trade-pressure and VWAP research helpers.
+- Ensemble signal scoring with warm-up and spread filters.
+- Automatic simulated entries and exits: stop, target, trailing stop and opposite-signal exit.
+- Paper account with fee/slippage simulation, mark-to-market equity and SQLite persistence.
+- Risk guardrails: per-position notional, gross exposure, per-trade risk, daily loss lockout and stale-data rejection.
+- OHLCV historical backtesting with next-bar execution, true-range ATR, fees, slippage, trade ledger, equity curve and drawdown metrics.
+- Local FastAPI dashboard and JSON API.
+- Unit tests and GitHub Actions CI.
+
+## Local setup
+
+Python 3.11 or newer is required.
+
+### Windows PowerShell
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### macOS / Linux
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+cp .env.example .env
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000`. The API schema is available at `http://127.0.0.1:8000/docs`.
+
+The app binds to `127.0.0.1` by default, so it is local to the machine. The SQLite database is created at `data/mahlika.db`.
+
+## Data sources
+
+### Crypto
+Bybit public Spot market data is used for BTCUSDT, ETHUSDT and SOLUSDT by default. No API key is required for public quotes or historical candles. Historical crypto backtests can be launched from the dashboard or:
+
+`GET /api/backtest/bybit/BTCUSDT?interval=15&limit=200`
+
+Supported intervals include 1, 3, 5, 15, 30, 60, 120, 240, 360, 720 minutes, D, W and M.
+
+### Forex
+Forex quote and historical data are optional and read-only through the locally installed MetaTrader 5 terminal. Install the optional dependency with:
+
+`pip install -e ".[mt5]"`
+
+Set `FX_PROVIDER=mt5` in `.env`, ensure the terminal is running and the required symbols are visible, then restart the app. MT5 backtests use closed candles only:
+
+`GET /api/backtest/mt5/EURUSD?timeframe=M15&limit=200`
+
+Supported timeframes: M1, M5, M15, M30, H1, H4 and D1. A broker may use different symbol suffixes.
+
+## Automation behaviour
+
+The live dashboard's automatic paper strategy samples the latest quote approximately every five seconds and requires at least 35 samples. Its score combines EMA 9/21 direction (50%), MACD histogram direction (35%) and an outer Bollinger Band vote (15%). RSI and spread filters gate entries. Exit levels are based on a sampled-price ATR proxy.
+
+This live quote-sampled strategy is deliberately labelled a research prototype. It is not the same as the historical OHLCV backtester, which uses completed bars, true-range ATR and next-bar execution. Neither engine has been validated for profitability.
+
+## Risk defaults
+
+| Setting | Default |
+|---|---:|
+| Starting paper equity | $10,000 |
+| Risk budget per simulated entry | 0.25% |
+| Maximum position notional | $1,000 |
+| Maximum gross exposure | 1.0 × paper equity |
+| Daily loss lockout | 2% |
+| Maximum entry spread | 25 bps |
+| Simulated taker fee | 6 bps |
+| Simulated slippage | 2 bps |
+| Stop / target | 1.5× / 2.25× ATR proxy |
+
+The risk controls are safeguards for the simulator, not guarantees against loss or evidence that a strategy is safe.
+
+## Main API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Service and feed health |
+| `GET /api/overview` | Paper equity, cash, P&L and exposure |
+| `GET /api/markets` | Latest market snapshots |
+| `GET /api/signals` | Research signals and indicator details |
+| `GET /api/automation` | Automation status and recent events |
+| `GET /api/positions` | Simulated open positions |
+| `GET /api/orders` | Simulated order history |
+| `GET /api/equity` | Paper equity history |
+| `POST /api/paper/order` | Submit a manual simulated order |
+| `POST /api/backtest` | Backtest supplied OHLCV JSON |
+| `GET /api/backtest/bybit/{symbol}` | Fetch Bybit candles and backtest |
+| `GET /api/backtest/mt5/{symbol}` | Fetch MT5 candles and backtest |
+
+## Tests
+
+```bash
+ruff check app tests
+pytest -q
+```
+
+CI must complete successfully before treating the project as validated. See `docs/OPERATIONS.md`, `docs/ARCHITECTURE.md`, `docs/RISK_MODEL.md`, `docs/STRATEGIES.md` and `docs/BACKTESTING.md` for details and limitations.
