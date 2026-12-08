@@ -141,3 +141,7 @@ CI must complete successfully before treating the project as validated. See `doc
 
 ## Resting simulated orders
 Non-crossing paper limit orders are persisted with expiry and can be cancelled. They only receive partial simulated fills when fresh public order-book data crosses the limit and displayed depth is available. Fill quantity is capped by a configurable participation fraction. Queue priority and matching-engine behavior are not modelled. Copy `.env.example` to `.env` for local configuration; never commit the local `.env` file.
+
+
+## Asset accounting limitations
+FX paper accounting requires an explicit quote-to-account conversion. The included USD conversion handles pairs quoted in USD and USD-base pairs using the reciprocal spot price; unsupported cross-currency pairs are blocked unless a conversion is supplied. Crypto is Bybit Spot simulation only: short positions, borrowing, perpetual funding and derivatives are not implemented.
