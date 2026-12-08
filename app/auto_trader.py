@@ -61,7 +61,9 @@ class AutoTrader:
         prices = self.history[key]
         prices.append(float(snapshot.mid))
         signal = self.strategy.evaluate(list(prices), snapshot.spread_bps)
-        position = self.broker.positions.get(\n            self.broker.position_key(snapshot.asset_class, snapshot.symbol)\n        )
+        position = self.broker.positions.get(
+            self.broker.position_key(snapshot.asset_class, snapshot.symbol)
+        )
 
         if position:
             direction = 1 if position["quantity"] > 0 else -1
