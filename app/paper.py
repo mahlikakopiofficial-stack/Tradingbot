@@ -312,11 +312,11 @@ class PaperBroker:
             from app.models import PaperOrderRequest
             request = PaperOrderRequest(
                 symbol=order["symbol"], asset_class=order["asset_class"],
-                side=order["side"], quantity=quantity, mode="paper"
+                side=order["side"], quantity=quantity, post_only=True, mode="paper"
             )
             try:
                 fill = self.submit(request, snapshot, reason="resting_limit_fill",
-                                   fill_price_override=float(order["limit_price"]))
+                                   fill_price_override=float(quote))
             except ValueError:
                 self.pending_orders.append(order)
                 self._persist_pending()
