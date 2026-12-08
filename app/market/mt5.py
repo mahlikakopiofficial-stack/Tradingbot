@@ -1,6 +1,8 @@
 import asyncio
 from datetime import UTC, datetime
 
+from app.config import get_settings
+from app.forex import fx_quote_to_account
 from app.models import MarketSnapshot
 
 
@@ -36,15 +38,18 @@ class MT5ReadOnly:
             tick = mt5.symbol_info_tick(symbol)
             if tick is None:
                 raise RuntimeError(f"No MT5 tick for {symbol}")
+            bid = float(tick.bid)
+            ask = float(tick.ask)
+            mid = (bid + ask) / 2
+            conversion = fx_quote_to_account(
+                symbol, mid, get_settings().fx_account_currency
+            )
             return MarketSnapshot(
-                symbol=symbol,
-                asset_class="forex",
-                bid=float(tick.bid),
-                ask=float(tick.ask),
+                symbol=symbol, asset_class="forex", bid=bid, ask=ask,
                 last=float(tick.last) if tick.last else None,
                 timestamp=datetime.fromtimestamp(tick.time, tz=UTC),
-                source="mt5-read-only-quote",
-                depth_available=False,
+                source="mt5-read-only-quote", depth_available=False,
+                quote_to_account=conversion,
             )
         finally:
             mt5.shutdown()
