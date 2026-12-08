@@ -117,6 +117,49 @@ async def portfolio_allocation():
     )
 
 
+
+@app.get("/api/risk")
+async def risk_status():
+    equity_value = broker.equity()
+    risk_state = broker.risk.snapshot()
+    daily_drawdown = 0.0
+    if risk_state["day_start"] > 0:
+        daily_drawdown = max(0.0, (risk_state["day_start"] - equity_value) / risk_state["day_start"])
+    return {
+        "paper_only": True,
+        "locked": broker.risk.locked,
+        "day": risk_state["day"],
+        "day_start_equity": risk_state["day_start"],
+        "equity": equity_value,
+        "daily_drawdown_fraction": daily_drawdown,
+        "daily_loss_limit_fraction": cfg.max_daily_loss,
+        "max_gross_exposure_multiple": cfg.max_gross_exposure,
+        "max_position_notional": cfg.max_position_notional,
+        "max_portfolio_risk_fraction": cfg.max_portfolio_risk_fraction,
+        "max_positions": cfg.max_positions,
+        "auto_trade_enabled": auto.enabled,
+    }
+
+
+@app.get("/api/readiness")
+async def readiness():
+    stale = market.stale_keys()
+    return {
+        "ready_to_configure": not stale and bool(market.latest),
+        "runtime_configured": False,
+        "paper_only": True,
+        "automation_default": "disabled",
+        "feeds_seen": len(market.latest),
+        "stale_feeds": stale,
+        "feed_errors": market.errors,
+        "external_checks_required": [
+            "Windows MetaTrader 5 read-only smoke test when FX provider is selected",
+            "SQLite backup and restore drill on the target machine",
+            "Long-duration reconnect and browser end-to-end test",
+        ],
+    }
+
+
 @app.get("/api/orders")
 async def orders():
     return list_orders()
