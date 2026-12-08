@@ -1,6 +1,5 @@
 from math import isfinite
 
-from app.config import get_settings
 from app.strategies.ensemble import EnsembleStrategy
 
 
@@ -69,14 +68,9 @@ def run_backtest(
     target_atr_multiple=2.25,
     trailing_atr_multiple=1.2,
 ):
-    """Conservative, single-symbol OHLCV backtest.
-
-    Signals are calculated after candle close and trades are filled no earlier than
-    the next candle. If stop and target are both touched in one candle, stop wins.
-    This is a research simulator, not a forecast or live execution engine.
-    """
+    """Conservative single-symbol OHLCV paper backtest with next-bar execution."""
     data = _validate_candles(candles)
-    values = {
+    parameters = {
         "initial_equity": initial_equity,
         "risk_per_trade": risk_per_trade,
         "max_position_notional": max_position_notional,
@@ -86,7 +80,7 @@ def run_backtest(
         "target_atr_multiple": target_atr_multiple,
         "trailing_atr_multiple": trailing_atr_multiple,
     }
-    if not all(isfinite(float(value)) for value in values.values()):
+    if not all(isfinite(float(value)) for value in parameters.values()):
         raise ValueError("Backtest parameters must be finite numbers.")
     if initial_equity <= 0 or max_position_notional <= 0:
         raise ValueError("Equity and maximum position notional must be positive.")
@@ -97,7 +91,6 @@ def run_backtest(
     ) <= 0:
         raise ValueError("Fees/slippage cannot be negative and ATR multiples must be positive.")
 
-    settings = get_settings()
     strategy = EnsembleStrategy()
     equity = float(initial_equity)
     peak = equity
@@ -131,19 +124,42 @@ def run_backtest(
             }
         )
         position = None
-        return net_pnl
 
-    for index, candle in enumerate(data):
+    for index, candle in enumerate(data[:-1]):
         closes.append(candle["close"])
-        if index == len(data) - 1:
-            break
         next_candle = data[index + 1]
         signal = strategy.evaluate(closes, spread_bps=0.0)
         atr = _true_atr(data, index)
 
+        if position is None and signal["ready"] and signal["action"] in ("buy", "sell") and atr:
+            direction = 1 if signal["action"] == "buy" else -1
+            distance = atr * stop_atr_multiple
+            if distance > 0:
+                quantity = min(
+                    equity * risk_per_trade / distance,
+                    max_position_notional / next_candle["open"],
+                )
+                if quantity > 0:
+                    adverse = slippage_bps / 10000
+                    entry = next_candle["open"] * (
+                        1 + adverse if direction > 0 else 1 - adverse
+                    )
+                    position = {
+                        "direction": direction,
+                        "quantity": quantity,
+                        "entry": entry,
+                        "entry_fee": quantity * entry * fee_bps / 10000,
+                        "entry_time": next_candle["timestamp"],
+                        "stop": entry - direction * distance,
+                        "target": entry + direction * atr * target_atr_multiple,
+                    }
+
         if position is not None:
             if atr:
-                trailing = candle["close"] - position["direction"] * atr * trailing_atr_multiple
+                trailing = (
+                    candle["close"]
+                    - position["direction"] * atr * trailing_atr_multiple
+                )
                 position["stop"] = (
                     max(position["stop"], trailing)
                     if position["direction"] > 0
@@ -166,37 +182,16 @@ def run_backtest(
                 else signal["action"] == "buy"
             )
             if stop_hit:
-                if position["direction"] > 0:
-                    price = min(position["stop"], next_candle["open"])
-                else:
-                    price = max(position["stop"], next_candle["open"])
+                price = (
+                    min(position["stop"], next_candle["open"])
+                    if position["direction"] > 0
+                    else max(position["stop"], next_candle["open"])
+                )
                 finish(price, next_candle["timestamp"], "stop_loss")
             elif target_hit:
                 finish(position["target"], next_candle["timestamp"], "take_profit")
             elif opposite:
                 finish(next_candle["open"], next_candle["timestamp"], "opposite_signal")
-        elif signal["ready"] and signal["action"] in ("buy", "sell") and atr:
-            direction = 1 if signal["action"] == "buy" else -1
-            distance = atr * stop_atr_multiple
-            if distance > 0:
-                risk_budget = equity * risk_per_trade
-                quantity = min(
-                    risk_budget / distance,
-                    max_position_notional / next_candle["open"],
-                )
-                if quantity > 0:
-                    adverse = slippage_bps / 10000
-                    entry = next_candle["open"] * (1 + adverse if direction > 0 else 1 - adverse)
-                    entry_fee = quantity * entry * fee_bps / 10000
-                    position = {
-                        "direction": direction,
-                        "quantity": quantity,
-                        "entry": entry,
-                        "entry_fee": entry_fee,
-                        "entry_time": next_candle["timestamp"],
-                        "stop": entry - direction * distance,
-                        "target": entry + direction * atr * target_atr_multiple,
-                    }
 
         peak = max(peak, equity)
         if peak > 0:
@@ -228,8 +223,8 @@ def run_backtest(
         "trades": trades,
         "equity_curve": curve,
         "limitations": [
-            "Signals use close-of-bar data and execute no earlier than the next bar.",
-            "Intrabar stop/target ordering is conservative when both are touched.",
+            "Signals use completed bars and execute no earlier than the next bar.",
+            "If stop and target are both touched, the stop is assumed to execute first.",
             "Spread, funding, borrow costs, liquidity, latency and partial fills are not modeled.",
             "Past simulation results do not predict future performance.",
         ],
