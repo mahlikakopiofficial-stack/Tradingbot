@@ -3,9 +3,10 @@ from math import isfinite
 
 def forex_pip_size(symbol):
     """Return conventional FX pip size; JPY quote pairs use 0.01."""
-    pair = str(symbol).upper()
+    raw = str(symbol).upper()
+    pair = raw[:6] if len(raw) >= 6 and raw[:6].isalpha() else raw
     if len(pair) != 6 or not pair.isalpha():
-        raise ValueError("FX symbol must be a six-letter currency pair")
+        raise ValueError("FX symbol must start with a six-letter currency pair")
     return 0.01 if pair.endswith("JPY") else 0.0001
 
 
@@ -41,7 +42,8 @@ def forex_units_for_paper_risk(symbol, equity, risk_fraction, stop_pips,
 
 def fx_quote_to_account(symbol, price, account_currency="USD", conversion_rates=None):
     """Convert quote currency to account currency; return None if no rate exists."""
-    pair = str(symbol).upper()
+    raw = str(symbol).upper()
+    pair = raw[:6] if len(raw) >= 6 and raw[:6].isalpha() else raw
     account = str(account_currency).upper()
     if len(pair) != 6 or not pair.isalpha() or len(account) != 3:
         raise ValueError("Invalid FX pair or account currency")
