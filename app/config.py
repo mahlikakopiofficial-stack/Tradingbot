@@ -38,6 +38,7 @@ class Settings(BaseSettings):
 
     crypto_symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT"
     fx_provider: str = "manual"
+    fx_account_currency: str = "USD"
     fx_symbols: str = "EURUSD,GBPUSD,USDJPY,AUDUSD"
 
     @property
