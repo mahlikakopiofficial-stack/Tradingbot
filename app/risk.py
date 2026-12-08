@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import get_settings
 
@@ -8,7 +8,7 @@ class RiskManager:
 
     def __init__(self, state=None):
         self.cfg = get_settings()
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = datetime.now(UTC).date().isoformat()
         state = state or {}
         self.day = state.get("day", today)
         self.day_start = float(state.get("day_start", self.cfg.initial_equity))
@@ -18,7 +18,7 @@ class RiskManager:
         return {"day": self.day, "day_start": self.day_start, "locked": self.locked}
 
     def roll_day(self, equity):
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = datetime.now(UTC).date().isoformat()
         if today != self.day:
             self.day = today
             self.day_start = float(equity)
