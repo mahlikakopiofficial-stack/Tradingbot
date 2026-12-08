@@ -50,7 +50,7 @@ class BybitPublic:
         if body.get("retCode") != 0:
             raise RuntimeError(body.get("retMsg", "Bybit error"))
         book = body["result"]
-        timestamp = datetime.fromtimestamp(body.get("time", 0) / 1000, tz=UTC)
+        timestamp = datetime.fromtimestamp(int(body.get("time", 0)) / 1000, tz=UTC)
         if not body.get("time"):
             timestamp = datetime.now(UTC)
         return self.parse_book(
