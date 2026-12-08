@@ -1,6 +1,11 @@
 import pytest
 
-from app.forex import (forex_pip_size, forex_pip_value_per_unit, forex_units_for_paper_risk, fx_quote_to_account)
+from app.forex import (
+    forex_pip_size,
+    forex_pip_value_per_unit,
+    forex_units_for_paper_risk,
+    fx_quote_to_account,
+)
 from app.portfolio import allocate_signal_budgets
 
 
