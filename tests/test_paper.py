@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import get_settings
 from app.models import MarketSnapshot, PaperOrderRequest
@@ -12,7 +12,7 @@ def make_snapshot():
         bid=99.9,
         ask=100.1,
         last=100.0,
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         source="test",
     )
 
