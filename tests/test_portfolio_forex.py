@@ -1,9 +1,7 @@
-from datetime import UTC, datetime, timedelta
-
 import pytest
 
-from app.portfolio import allocate_signal_budgets
 from app.forex import forex_pip_size, forex_pip_value_per_unit, forex_units_for_paper_risk
+from app.portfolio import allocate_signal_budgets
 
 
 def test_portfolio_budget_is_capped_and_weighted():
