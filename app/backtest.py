@@ -10,7 +10,7 @@ def _validate_candles(candles):
     previous_time = None
     for index, item in enumerate(candles):
         if not isinstance(item, dict):
-            raise ValueError(f"Candle {index} must be an object.")
+            raise TypeError(f"Candle {index} must be an object.")
         try:
             candle = {
                 "timestamp": str(item["timestamp"]),
