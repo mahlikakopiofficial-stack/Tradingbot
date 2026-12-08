@@ -193,10 +193,20 @@ def run_backtest(
             elif opposite:
                 finish(next_candle["open"], next_candle["timestamp"], "opposite_signal")
 
-        peak = max(peak, equity)
+        marked_equity = equity
+        if position is not None:
+            marked_equity += (
+                position["direction"]
+                * (next_candle["close"] - position["entry"])
+                * position["quantity"]
+                - position["entry_fee"]
+            )
+        peak = max(peak, marked_equity)
         if peak > 0:
-            max_drawdown = max(max_drawdown, (peak - equity) / peak)
-        curve.append({"timestamp": next_candle["timestamp"], "equity": round(equity, 6)})
+            max_drawdown = max(max_drawdown, (peak - marked_equity) / peak)
+        curve.append(
+            {"timestamp": next_candle["timestamp"], "equity": round(marked_equity, 6)}
+        )
 
     if position is not None:
         finish(data[-1]["close"], data[-1]["timestamp"], "end_of_data")
