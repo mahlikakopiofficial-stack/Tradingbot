@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     taker_fee_bps: float = 6
     maker_fee_bps: float = 2
     sim_slippage_bps: float = 2
+    paper_limit_order_ttl_seconds: int = 300
+    paper_fill_participation_rate: float = 0.10
 
     crypto_symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT"
     fx_provider: str = "manual"
