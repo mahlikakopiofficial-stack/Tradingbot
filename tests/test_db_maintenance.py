@@ -1,9 +1,8 @@
-from datetime import UTC, datetime, timedelta
 import sqlite3
+from datetime import UTC, datetime, timedelta
 
 from app.config import get_settings
 from app.db import connect, maintain_database, save_equity
-from app.models import MarketSnapshot
 
 
 def test_maintenance_prunes_old_telemetry_and_creates_backup(tmp_path, monkeypatch):
