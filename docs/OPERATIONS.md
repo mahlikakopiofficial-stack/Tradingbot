@@ -3,12 +3,11 @@
 ## Safe first boot
 The project is a local paper-only research simulator. It has no live execution adapter. Defaults bind to localhost, keep paper-only mode enabled and disable automatic entries.
 
-1. Use Python 3.11 or newer and create a virtual environment.
-2. Install: `pip install -e ".[dev]"`.
-3. Copy `.env.example` to `.env`.
-4. Keep `PAPER_ONLY=true` and `AUTO_TRADE_ENABLED=false`.
-5. Start: `uvicorn app.main:app --host 127.0.0.1 --port 8000`.
-6. Review `/api/health`, `/api/readiness`, `/api/risk` and `/api/overview`.
+1. Use Python 3.11 or newer and create a virtual environment. On Windows, `scripts/setup_windows.ps1` performs local environment creation, installs development dependencies and runs Ruff/Pytest.
+2. Copy `.env.example` to `.env` if the setup script has not already done so.
+3. Keep `PAPER_ONLY=true` and `AUTO_TRADE_ENABLED=false`.
+4. Start: `uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+5. Review `/api/health`, `/api/readiness`, `/api/risk` and `/api/overview`.
 
 Never expose the dashboard publicly or add private broker/exchange credentials. The tracked `.env.example` is a template; the actual local `.env` is intentionally ignored by Git.
 
