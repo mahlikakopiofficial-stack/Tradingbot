@@ -1,9 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
-from app.config import get_settings
-from app.models import MarketSnapshot, PaperOrderRequest
 import pytest
 
+from app.config import get_settings
+from app.models import MarketSnapshot, PaperOrderRequest
 from app.paper import PaperBroker
 
 
