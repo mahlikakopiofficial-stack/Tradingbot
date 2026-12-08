@@ -1,29 +1,19 @@
 from functools import lru_cache
 from pathlib import Path
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
+from pydantic_settings import BaseSettings,SettingsConfigDict
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-    app_name: str = "MAHLIKA Institutional Trader"
-    host: str = "127.0.0.1"
-    port: int = 8000
-    database_path: str = "data/mahlika.db"
-    paper_only: bool = True
-    initial_equity: float = 10000
-    max_daily_loss: float = .02
-    max_gross_exposure: float = 1.0
-    max_position_notional: float = 1000
-    taker_fee_bps: float = 6
-    maker_fee_bps: float = 2
-    sim_slippage_bps: float = 2
-    crypto_symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT"
-    fx_provider: str = "manual"
-    fx_symbols: str = "EURUSD,GBPUSD,USDJPY,AUDUSD"
-    @property
-    def db_path(self):
-        p=Path(self.database_path); p.parent.mkdir(parents=True,exist_ok=True); return p
-    def symbols(self,asset):
-        raw=self.crypto_symbols if asset=="crypto" else self.fx_symbols
-        return [x.strip().upper() for x in raw.split(",") if x.strip()]
+ model_config=SettingsConfigDict(env_file=".env",extra="ignore")
+ app_name:str="MAHLIKA Institutional Trader";host:str="127.0.0.1";port:int=8000
+ database_path:str="data/mahlika.db";paper_only:bool=True;auto_trade_enabled:bool=True
+ initial_equity:float=10000;max_daily_loss:float=.02;max_gross_exposure:float=1.0;max_position_notional:float=1000
+ risk_per_trade:float=.0025;stop_atr_multiple:float=1.5;target_atr_multiple:float=2.25;trailing_atr_multiple:float=1.2
+ max_spread_bps:float=25;taker_fee_bps:float=6;maker_fee_bps:float=2;sim_slippage_bps:float=2
+ crypto_symbols:str="BTCUSDT,ETHUSDT,SOLUSDT";fx_provider:str="manual";fx_symbols:str="EURUSD,GBPUSD,USDJPY,AUDUSD"
+ @property
+ def db_path(self):
+  p=Path(self.database_path);p.parent.mkdir(parents=True,exist_ok=True);return p
+ def symbols(self,asset):
+  raw=self.crypto_symbols if asset=="crypto" else self.fx_symbols
+  return [x.strip().upper() for x in raw.split(",") if x.strip()]
 @lru_cache
-def get_settings(): return Settings()
+def get_settings():return Settings()
