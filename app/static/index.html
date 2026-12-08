@@ -1,1 +1,57 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MAHLIKA Institutional Trader</title><link rel="stylesheet" href="/static/style.css"></head><body><header><div><small>MAHLIKA / QUANTITATIVE RESEARCH</small><h1>Institutional Trader</h1></div><b>PAPER ONLY · AUTO ENTRY / EXIT</b></header><main><div class="cards"><article>Paper equity<strong id="equity">$10,000</strong></article><article>Cash<strong id="cash">—</strong></article><article>Realized P&amp;L<strong id="pnl">—</strong></article><article>Gross exposure<strong id="gross">—</strong></article></div><section><h2>Live market monitor</h2><table><thead><tr><th>Symbol</th><th>Class</th><th>Bid</th><th>Ask</th><th>Spread bps</th><th>Depth</th><th>Source</th></tr></thead><tbody id="markets"></tbody></table></section><section><h2>Strategy intelligence</h2><table><thead><tr><th>Symbol</th><th>Score</th><th>Regime</th><th>Auto action</th><th>RSI</th><th>EMA 9 / 21</th></tr></thead><tbody id="signals"></tbody></table></section><section class="columns"><div><h2>Paper positions</h2><div id="positions">None</div></div><div><h2>Feed status</h2><div id="health">Loading…</div></div></section><section><h2>Automatic trading activity</h2><div id="automation">Loading…</div></section><section><h2>Manual paper order</h2><form id="order"><select name="asset_class"><option value="crypto">Crypto</option><option value="forex">Forex</option></select><input name="symbol" placeholder="BTCUSDT" required><select name="side"><option>buy</option><option>sell</option></select><input name="quantity" type="number" min="0.00000001" step="any" placeholder="Quantity" required><button>Simulate</button></form><pre id="result"></pre></section><section><h2>Recent paper orders</h2><div id="orders">None</div></section></main><footer>Simulation only. FX liquidity is broker-specific. No live order pathway exists.</footer><script src="/static/app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MAHLIKA Institutional Trader</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div><small>MAHLIKA / QUANTITATIVE RESEARCH</small><h1>Institutional Trader</h1></div>
+  <b>PAPER ONLY · AUTO ENTRY / EXIT</b>
+</header>
+<main>
+  <div class="cards">
+    <article>Paper equity<strong id="equity">$10,000</strong></article>
+    <article>Cash<strong id="cash">—</strong></article>
+    <article>Realized P&amp;L<strong id="pnl">—</strong></article>
+    <article>Gross exposure<strong id="gross">—</strong></article>
+  </div>
+  <section>
+    <h2>Live market monitor</h2>
+    <table><thead><tr><th>Symbol</th><th>Class</th><th>Bid</th><th>Ask</th><th>Spread bps</th><th>Depth</th><th>Source</th></tr></thead><tbody id="markets"></tbody></table>
+  </section>
+  <section>
+    <h2>Strategy intelligence</h2>
+    <table><thead><tr><th>Symbol</th><th>Score</th><th>Regime</th><th>Auto action</th><th>RSI</th><th>EMA 9 / 21</th></tr></thead><tbody id="signals"></tbody></table>
+  </section>
+  <section class="columns">
+    <div><h2>Paper positions</h2><div id="positions">None</div></div>
+    <div><h2>Feed status</h2><div id="health">Loading…</div></div>
+  </section>
+  <section><h2>Automatic paper activity</h2><div id="automation">Loading…</div></section>
+  <section>
+    <h2>Historical backtest</h2>
+    <p>Paste at least 40 chronological OHLCV candles as a JSON array. Fees and slippage are included.</p>
+    <textarea id="backtest-input" rows="8" placeholder='[{"timestamp":"2026-01-01T00:00:00Z","open":100,"high":101,"low":99,"close":100.5,"volume":500}]'></textarea>
+    <button id="run-backtest" type="button">Run paper backtest</button>
+    <pre id="backtest-result"></pre>
+  </section>
+  <section>
+    <h2>Manual paper order</h2>
+    <form id="order">
+      <select name="asset_class"><option value="crypto">Crypto</option><option value="forex">Forex</option></select>
+      <input name="symbol" placeholder="BTCUSDT" required>
+      <select name="side"><option>buy</option><option>sell</option></select>
+      <input name="quantity" type="number" min="0.00000001" step="any" placeholder="Quantity" required>
+      <button>Simulate</button>
+    </form>
+    <pre id="result"></pre>
+  </section>
+  <section><h2>Recent paper orders</h2><div id="orders">None</div></section>
+</main>
+<footer>Simulation only. Historical results do not predict future outcomes. No live order pathway exists.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
