@@ -114,6 +114,7 @@ class BybitPublic:
             timestamp=timestamp or datetime.now(UTC),
             source="bybit-public",
             depth_available=True,
+            quote_to_account=1.0 if symbol.upper().endswith("USDT") else None,
             bid_depth=sum(float(price) * float(quantity) for price, quantity in bids),
             ask_depth=sum(float(price) * float(quantity) for price, quantity in asks),
         )
