@@ -30,6 +30,7 @@ async def automation_loop():
         snapshots = list(market.latest.values())
         for snapshot in snapshots:
             broker.mark(snapshot)
+            broker.process_pending(snapshot)
         auto.process_batch(snapshots)
         await asyncio.sleep(5)
 
@@ -95,6 +96,7 @@ async def automation():
     return {
         "enabled": auto.enabled, "paper_only": True, "events": auto.events,
         "positions": list(broker.positions.values()),
+        "pending_orders": broker.pending_orders,
         "strategy": "EMA 9/21 + RSI 14 + MACD + Bollinger; sampled-quote ATR exits",
         "persistence": "SQLite runtime state",
         "startup_default": "disabled until configuration review",
@@ -163,6 +165,14 @@ async def readiness():
 @app.get("/api/orders")
 async def orders():
     return list_orders()
+
+
+@app.delete("/api/paper/order/{order_id}")
+async def cancel_paper_order(order_id: str):
+    try:
+        return broker.cancel_order(order_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/positions")
