@@ -27,7 +27,10 @@ class BybitPublic:
         return self.parse_book(symbol, book.get("b", []), book.get("a", []))
 
     async def candles(self, symbol, interval="15", limit=200):
-        allowed = {"1", "3", "5", "15", "30", "60", "120", "240", "360", "720", "D", "W", "M"}
+        allowed = {
+            "1", "3", "5", "15", "30", "60", "120",
+            "240", "360", "720", "D", "W", "M",
+        }
         if interval not in allowed:
             raise ValueError("Unsupported Bybit candle interval.")
         if not 40 <= int(limit) <= 1000:
@@ -98,5 +101,5 @@ class BybitPublic:
                 await self.stream(symbol, callback)
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 - reconnect after any transport/vendor failure
                 await asyncio.sleep(5)
