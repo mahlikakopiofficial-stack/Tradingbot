@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 import websockets
@@ -52,7 +52,7 @@ class BybitPublic:
             candles.append(
                 {
                     "timestamp": datetime.fromtimestamp(
-                        int(row[0]) / 1000, tz=timezone.utc
+                        int(row[0]) / 1000, tz=UTC
                     ).isoformat(),
                     "open": float(row[1]),
                     "high": float(row[2]),
@@ -73,7 +73,7 @@ class BybitPublic:
             asset_class="crypto",
             bid=float(bids[0][0]),
             ask=float(asks[0][0]),
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
             source="bybit-public",
             depth_available=True,
             bid_depth=sum(float(price) * float(quantity) for price, quantity in bids),
