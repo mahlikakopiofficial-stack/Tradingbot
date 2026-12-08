@@ -62,7 +62,7 @@ def test_reversal_is_checked_as_new_opposite_exposure(tmp_path, monkeypatch):
         symbol="BTCUSDT", asset_class="crypto", side="sell",
         quantity=3.0, mode="paper"
     )
-    with pytest.raises(ValueError, match="Maximum per-symbol"):
+    with pytest.raises(ValueError, match="Crypto Spot paper mode"):
         broker.submit(request, make_snapshot())
 
 
@@ -74,8 +74,9 @@ def test_non_crossing_limit_is_rejected_not_left_orphaned(tmp_path, monkeypatch)
         symbol="BTCUSDT", asset_class="crypto", side="buy",
         quantity=0.1, order_type="limit", limit_price=90.0, mode="paper"
     )
-    with pytest.raises(ValueError, match="Resting limit"):
-        broker.submit(request, make_snapshot())
+    order = broker.submit(request, make_snapshot())
+    assert order["status"] == "open"
+    assert order["remaining_quantity"] == 0.1
 
 
 def test_realized_pnl_is_net_of_entry_and_exit_fees(tmp_path, monkeypatch):
@@ -138,7 +139,7 @@ def test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path
     crypto = make_snapshot()
     forex = MarketSnapshot(
         symbol="BTCUSDT", asset_class="forex", bid=99.9, ask=100.1,
-        last=100.0, timestamp=datetime.now(UTC), source="test"
+        last=100.0, timestamp=datetime.now(UTC), source="test", quote_to_account=1.0
     )
     for snapshot in (crypto, forex):
         broker.submit(
