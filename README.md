@@ -137,3 +137,7 @@ pytest -q
 ```
 
 CI must complete successfully before treating the project as validated. See `docs/OPERATIONS.md`, `docs/ARCHITECTURE.md`, `docs/RISK_MODEL.md`, `docs/STRATEGIES.md` and `docs/BACKTESTING.md` for details and limitations.
+
+
+## Resting simulated orders
+Non-crossing paper limit orders are persisted with expiry and can be cancelled. They only receive partial simulated fills when fresh public order-book data crosses the limit and displayed depth is available. Fill quantity is capped by a configurable participation fraction. Queue priority and matching-engine behavior are not modelled. Copy `.env.example` to `.env` for local configuration; never commit the local `.env` file.
