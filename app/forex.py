@@ -37,3 +37,27 @@ def forex_units_for_paper_risk(symbol, equity, risk_fraction, stop_pips,
             raise ValueError("max_notional must be positive and finite")
         units = min(units, cap / float(price))
     return units
+
+
+def fx_quote_to_account(symbol, price, account_currency="USD", conversion_rates=None):
+    """Convert quote currency to account currency; return None if no rate exists."""
+    pair = str(symbol).upper()
+    account = str(account_currency).upper()
+    if len(pair) != 6 or not pair.isalpha() or len(account) != 3:
+        raise ValueError("Invalid FX pair or account currency")
+    price = float(price)
+    if not isfinite(price) or price <= 0:
+        raise ValueError("FX price must be positive and finite")
+    base, quote = pair[:3], pair[3:]
+    if quote == account:
+        return 1.0
+    if base == account:
+        return 1.0 / price
+    rates = {str(k).upper(): float(v) for k, v in (conversion_rates or {}).items()}
+    direct = rates.get(quote + account)
+    if direct is not None and isfinite(direct) and direct > 0:
+        return direct
+    inverse = rates.get(account + quote)
+    if inverse is not None and isfinite(inverse) and inverse > 0:
+        return 1.0 / inverse
+    return None
