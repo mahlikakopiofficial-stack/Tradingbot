@@ -20,13 +20,25 @@ async function refresh(){
     document.querySelector("#orders").textContent=orders.slice(0,10).map(item=>item.symbol+" "+item.side+" "+fmt(item.quantity)+" · "+item.status+" · "+fmt(item.fill_price)+" · "+item.reason).join("\n")||"No orders";
   }catch(error){document.querySelector("#health").textContent=error.message}
 }
-document.querySelector("#order").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const data=new FormData(event.target);
-  const body={asset_class:data.get("asset_class"),symbol:data.get("symbol").toUpperCase(),side:data.get("side"),quantity:Number(data.get("quantity")),mode:"paper",order_type:"market"};
-  const response=await fetch("/api/paper/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-  document.querySelector("#result").textContent=JSON.stringify(await response.json(),null,2);
-  refresh();
+async function showBacktest(url){
+  const output=document.querySelector("#backtest-result");
+  output.textContent="Loading historical candles and running simulation…";
+  try{
+    const response=await fetch(url);
+    const result=await response.json();
+    if(!response.ok)throw Error(result.detail||"Backtest failed");
+    output.textContent=JSON.stringify(result,null,2);
+  }catch(error){output.textContent=error.message}
+}
+document.querySelector("#run-bybit").addEventListener("click",()=>{
+  const symbol=encodeURIComponent(document.querySelector("#backtest-symbol").value.trim().toUpperCase());
+  const interval=encodeURIComponent(document.querySelector("#backtest-interval").value);
+  showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=200");
+});
+document.querySelector("#run-mt5").addEventListener("click",()=>{
+  const symbol=encodeURIComponent(document.querySelector("#mt5-symbol").value.trim().toUpperCase());
+  const timeframe=encodeURIComponent(document.querySelector("#mt5-timeframe").value);
+  showBacktest("/api/backtest/mt5/"+symbol+"?timeframe="+timeframe+"&limit=200");
 });
 document.querySelector("#run-backtest").addEventListener("click",async()=>{
   const output=document.querySelector("#backtest-result");
@@ -37,6 +49,14 @@ document.querySelector("#run-backtest").addEventListener("click",async()=>{
     if(!response.ok)throw Error(result.detail||"Backtest failed");
     output.textContent=JSON.stringify(result,null,2);
   }catch(error){output.textContent=error.message}
+});
+document.querySelector("#order").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const data=new FormData(event.target);
+  const body={asset_class:data.get("asset_class"),symbol:data.get("symbol").toUpperCase(),side:data.get("side"),quantity:Number(data.get("quantity")),mode:"paper",order_type:"market"};
+  const response=await fetch("/api/paper/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  document.querySelector("#result").textContent=JSON.stringify(await response.json(),null,2);
+  refresh();
 });
 refresh();
 setInterval(refresh,5000);
