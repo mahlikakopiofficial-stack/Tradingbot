@@ -58,20 +58,31 @@ class PaperBroker:
             mark = snapshot.mid
         old = self.positions.get(
             request.symbol,
-            {"quantity": 0.0, "average_price": 0.0, "mark_price": mark},
+            {"quantity": 0.0, "average_price": 0.0, "mark_price": mark,
+             "entry_fee_remaining": 0.0},
         )
         signed = request.quantity * (1 if request.side == "buy" else -1)
-        old_notional = abs(old["quantity"] * mark)
-        new_quantity = old["quantity"] + signed
+        old_quantity = float(old["quantity"])
+        new_quantity = old_quantity + signed
+        old_notional = abs(old_quantity * mark)
         projected_notional = abs(new_quantity * mark)
 
-        # A close or reduction is always permitted, including during risk lockout.
-        if projected_notional > old_notional + 1e-12:
-            incremental = projected_notional - old_notional
+        # Any increase in exposure, including crossing through zero into a
+        # new opposite-side position, is checked as a fresh position.
+        increases_exposure = (
+            new_quantity != 0
+            and (
+                old_quantity == 0
+                or old_quantity * new_quantity < 0
+                or abs(new_quantity) > abs(old_quantity)
+            )
+        )
+        if increases_exposure:
+            portfolio_without_symbol = max(0.0, self.gross() - old_notional)
             approved, message = self.risk.check(
-                incremental,
+                projected_notional,
                 self.equity(),
-                self.gross(),
+                portfolio_without_symbol,
                 projected_position=projected_notional,
                 stale=False,
             )
@@ -86,55 +97,74 @@ class PaperBroker:
                 if request.side == "buy"
                 else request.limit_price <= mark
             )
-            status = "filled" if crosses else "open"
-            fill = request.limit_price if crosses else None
+            if not crosses:
+                raise ValueError(
+                    "Resting limit orders are not supported yet; no order was submitted."
+                )
+            if request.post_only:
+                raise ValueError("A crossing post-only limit order would take liquidity.")
+            fill = request.limit_price
         else:
             slippage = self.cfg.sim_slippage_bps / 10000
-            status = "filled"
             fill = mark * (1 + slippage if request.side == "buy" else 1 - slippage)
 
-        fee = (
-            request.quantity
-            * fill
-            * (
-                self.cfg.maker_fee_bps
-                if request.post_only
-                else self.cfg.taker_fee_bps
+        fee_rate = (
+            self.cfg.maker_fee_bps if request.post_only else self.cfg.taker_fee_bps
+        ) / 10000
+        fee = request.quantity * fill * fee_rate
+
+        realized_delta = 0.0
+        remaining_entry_fee = float(old.get("entry_fee_remaining", 0.0))
+        if old_quantity * signed < 0:
+            closed_quantity = min(abs(old_quantity), abs(signed))
+            close_fraction = closed_quantity / abs(old_quantity)
+            allocated_entry_fee = remaining_entry_fee * close_fraction
+            exit_fee = fee * (closed_quantity / abs(signed))
+            gross_pnl = (
+                closed_quantity
+                * (fill - old["average_price"])
+                * (1 if old_quantity > 0 else -1)
             )
-            / 10000
-            if fill is not None
-            else 0.0
-        )
+            realized_delta = gross_pnl - allocated_entry_fee - exit_fee
+            remaining_entry_fee -= allocated_entry_fee
 
-        if fill is not None:
-            if old["quantity"] * signed < 0:
-                closed_quantity = min(abs(old["quantity"]), abs(signed))
-                self.realized += (
-                    closed_quantity
-                    * (fill - old["average_price"])
-                    * (1 if old["quantity"] > 0 else -1)
-                )
-            if abs(new_quantity) < 1e-12:
-                self.positions.pop(request.symbol, None)
-            else:
-                if old["quantity"] * signed > 0:
-                    average = (
-                        abs(old["quantity"]) * old["average_price"]
-                        + abs(signed) * fill
-                    ) / (abs(old["quantity"]) + abs(signed))
-                elif old["quantity"] * signed < 0 and abs(old["quantity"]) > abs(signed):
-                    average = old["average_price"]
-                else:
-                    average = fill
-                self.positions[request.symbol] = {
-                    "symbol": request.symbol,
-                    "asset_class": request.asset_class,
-                    "quantity": new_quantity,
-                    "average_price": average,
-                    "mark_price": snapshot.mid,
-                }
-            self.cash -= signed * fill + fee
+        self.realized += realized_delta
+        if abs(new_quantity) < 1e-12:
+            self.positions.pop(request.symbol, None)
+        elif old_quantity * signed > 0:
+            total_quantity = abs(old_quantity) + abs(signed)
+            average = (
+                abs(old_quantity) * old["average_price"] + abs(signed) * fill
+            ) / total_quantity
+            self.positions[request.symbol] = {
+                "symbol": request.symbol,
+                "asset_class": request.asset_class,
+                "quantity": new_quantity,
+                "average_price": average,
+                "mark_price": snapshot.mid,
+                "entry_fee_remaining": remaining_entry_fee + fee,
+            }
+        elif old_quantity * signed < 0 and abs(old_quantity) > abs(signed):
+            self.positions[request.symbol] = {
+                **old,
+                "quantity": new_quantity,
+                "mark_price": snapshot.mid,
+                "entry_fee_remaining": remaining_entry_fee,
+            }
+        else:
+            # Flat-to-open or reversal: only the unallocated fee belongs to
+            # the newly opened residual position.
+            residual_fee = fee * (abs(new_quantity) / abs(signed))
+            self.positions[request.symbol] = {
+                "symbol": request.symbol,
+                "asset_class": request.asset_class,
+                "quantity": new_quantity,
+                "average_price": fill,
+                "mark_price": snapshot.mid,
+                "entry_fee_remaining": residual_fee,
+            }
 
+        self.cash -= signed * fill + fee
         order = {
             "id": str(uuid4()),
             "symbol": request.symbol,
@@ -142,7 +172,7 @@ class PaperBroker:
             "side": request.side,
             "quantity": request.quantity,
             "order_type": request.order_type,
-            "status": status,
+            "status": "filled",
             "fill_price": fill,
             "fee": fee,
             "created_at": datetime.now(UTC).isoformat(),
