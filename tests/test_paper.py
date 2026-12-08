@@ -108,3 +108,23 @@ def test_bybit_interval_end_handles_calendar_periods():
     start = datetime(2026, 12, 1, tzinfo=UTC)
     assert BybitPublic._interval_end(start, "M") == datetime(2027, 1, 1, tzinfo=UTC)
     assert BybitPublic._interval_end(start, "D") == datetime(2026, 12, 2, tzinfo=UTC)
+
+
+def test_stale_snapshot_cannot_remark_open_position(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "stale.db"))
+    broker = PaperBroker()
+    broker.positions["BTCUSDT"] = {
+        "symbol": "BTCUSDT",
+        "asset_class": "crypto",
+        "quantity": 1.0,
+        "average_price": 100.0,
+        "mark_price": 100.0,
+        "entry_fee_remaining": 0.0,
+    }
+    stale = MarketSnapshot(
+        symbol="BTCUSDT", asset_class="crypto", bid=80.0, ask=80.2,
+        last=80.1, timestamp=datetime(2020, 1, 1, tzinfo=UTC), source="test"
+    )
+    assert broker.mark(stale) is False
+    assert broker.positions["BTCUSDT"]["mark_price"] == 100.0
