@@ -151,3 +151,25 @@ def test_same_symbol_in_crypto_and_forex_keeps_separate_paper_positions(tmp_path
     assert set(broker.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
     restored = PaperBroker()
     assert set(restored.positions) == {"crypto:BTCUSDT", "forex:BTCUSDT"}
+
+
+def test_legacy_symbol_only_position_state_migrates_to_asset_namespace(monkeypatch):
+    legacy = {
+        "cash": 9000,
+        "positions": {
+            "EURUSD": {
+                "symbol": "EURUSD", "asset_class": "forex", "quantity": 100,
+                "average_price": 1.1, "mark_price": 1.1,
+                "entry_fee_remaining": 0.0,
+            }
+        },
+        "realized": 0,
+        "risk": {},
+    }
+    monkeypatch.setattr(
+        "app.paper.load_runtime_state",
+        lambda key, default=None: legacy if key == "paper_broker" else default,
+    )
+    broker = PaperBroker()
+    assert "forex:EURUSD" in broker.positions
+    assert "EURUSD" not in broker.positions
