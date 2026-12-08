@@ -145,4 +145,4 @@ Non-crossing paper limit orders are persisted with expiry and can be cancelled. 
 
 
 ## Asset accounting limitations
-FX paper accounting requires an explicit quote-to-account conversion. The included USD conversion handles pairs quoted in USD and USD-base pairs using the reciprocal spot price; unsupported cross-currency pairs are blocked unless a conversion is supplied. Crypto is Bybit Spot simulation only: short positions, borrowing, perpetual funding and derivatives are not implemented.
+FX paper accounting requires an explicit quote-to-account conversion. The included USD conversion handles pairs quoted in USD and USD-base pairs using the reciprocal spot price; unsupported cross-currency pairs are blocked unless a conversion is supplied. Crypto is Bybit Spot simulation only: USDT is treated as USD-equivalent, and short positions, borrowing, perpetual funding and derivatives are not implemented. FX rollover/swap financing is not modelled.
