@@ -1,6 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
@@ -58,7 +58,7 @@ async def health():
         "status": "degraded" if market.errors else "ok",
         "paper_only": True,
         "auto_trading": auto.enabled,
-        "timestamp": datetime.now(timezone.utc),
+        "timestamp": datetime.now(UTC),
         "feed_errors": market.errors,
     }
 
