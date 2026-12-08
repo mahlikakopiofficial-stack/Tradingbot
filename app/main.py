@@ -125,9 +125,7 @@ async def equity():
 
 @app.post("/api/paper/order")
 async def paper_order(request: PaperOrderRequest):
-    snapshot = market.latest.get(
-        f"{request.asset_class}:{request.symbol.upper()}"
-    )
+    snapshot = market.latest.get(f"{request.asset_class}:{request.symbol.upper()}")
     if snapshot is None:
         raise HTTPException(400, "No market snapshot available")
     try:
@@ -137,28 +135,53 @@ async def paper_order(request: PaperOrderRequest):
         raise HTTPException(400, str(exc)) from exc
 
 
+def _run_backtest(candles):
+    return run_backtest(
+        candles,
+        initial_equity=cfg.initial_equity,
+        risk_per_trade=cfg.risk_per_trade,
+        max_position_notional=cfg.max_position_notional,
+        fee_bps=cfg.taker_fee_bps,
+        slippage_bps=cfg.sim_slippage_bps,
+        stop_atr_multiple=cfg.stop_atr_multiple,
+        target_atr_multiple=cfg.target_atr_multiple,
+        trailing_atr_multiple=cfg.trailing_atr_multiple,
+    )
+
+
 @app.post("/api/backtest")
 async def backtest(payload: dict):
-    candles = payload.get("candles")
     try:
-        return run_backtest(
-            candles,
-            initial_equity=float(payload.get("initial_equity", cfg.initial_equity)),
-            risk_per_trade=float(payload.get("risk_per_trade", cfg.risk_per_trade)),
-            max_position_notional=float(
-                payload.get("max_position_notional", cfg.max_position_notional)
-            ),
-            fee_bps=float(payload.get("fee_bps", cfg.taker_fee_bps)),
-            slippage_bps=float(payload.get("slippage_bps", cfg.sim_slippage_bps)),
-            stop_atr_multiple=float(
-                payload.get("stop_atr_multiple", cfg.stop_atr_multiple)
-            ),
-            target_atr_multiple=float(
-                payload.get("target_atr_multiple", cfg.target_atr_multiple)
-            ),
-            trailing_atr_multiple=float(
-                payload.get("trailing_atr_multiple", cfg.trailing_atr_multiple)
-            ),
-        )
+        return _run_backtest(payload.get("candles"))
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/backtest/bybit/{symbol}")
+async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
+    try:
+        candles = await market.crypto.candles(symbol.upper(), interval, limit)
+        result = _run_backtest(candles)
+        result["source"] = "Bybit public spot OHLCV"
+        result["symbol"] = symbol.upper()
+        result["interval"] = interval
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Historical crypto data unavailable: {exc}") from exc
+
+
+@app.get("/api/backtest/mt5/{symbol}")
+async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
+    try:
+        candles = await market.fx.candles(symbol.upper(), timeframe, limit)
+        result = _run_backtest(candles)
+        result["source"] = "MetaTrader 5 read-only historical rates"
+        result["symbol"] = symbol.upper()
+        result["timeframe"] = timeframe.upper()
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Historical FX data unavailable: {exc}") from exc
