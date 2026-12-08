@@ -1,1 +1,42 @@
-const fmt=x=>x==null?"—":Number(x).toLocaleString(undefined,{maximumFractionDigits:6});async function get(p){const r=await fetch(p);if(!r.ok)throw Error(r.statusText);return r.json()}async function refresh(){try{const [o,m,s,p,ord,a]=await Promise.all(["/api/overview","/api/markets","/api/signals","/api/positions","/api/orders","/api/automation"].map(get));document.querySelector("#equity").textContent="$"+fmt(o.equity);document.querySelector("#cash").textContent="$"+fmt(o.cash);document.querySelector("#pnl").textContent="$"+fmt(o.realized_pnl);document.querySelector("#gross").textContent="$"+fmt(o.gross_exposure);document.querySelector("#markets").innerHTML=m.map(x=>`<tr><td>${x.symbol}</td><td>${x.asset_class}</td><td>${fmt(x.bid)}</td><td>${fmt(x.ask)}</td><td>${fmt(x.spread_bps)}</td><td>${x.depth_available?"Available":"Unavailable"}</td><td>${x.source}</td></tr>`).join("")||"<tr><td colspan=7>No quotes yet</td></tr>";document.querySelector("#signals").innerHTML=s.map(x=>{const z=x.components.auto_strategy||{},i=z.indicators||{};return `<tr><td>${x.symbol}</td><td>${fmt(z.score)}</td><td>${x.regime}</td><td>${z.action||"hold"}</td><td>${fmt(i.rsi14)}</td><td>${fmt(i.ema9)} / ${fmt(i.ema21)}</td></tr>`}).join("")||"<tr><td colspan=6>No signals yet</td></tr>";document.querySelector("#positions").innerHTML=p.map(x=>`<p>${x.symbol}: ${fmt(x.quantity)} @ ${fmt(x.average_price)} (mark ${fmt(x.mark_price)})</p>`).join("")||"No positions";document.querySelector("#health").innerHTML=Object.entries(o.feed_errors).map(([k,v])=>`<p>${k}: ${v}</p>`).join("")||"Feeds reporting normally";document.querySelector("#automation").innerHTML=`Status: ${a.enabled?"AUTO PAPER ON":"OFF"}<br>`+a.events.slice(0,12).map(x=>`<p>${x.time} · ${x.type} · ${x.symbol} · ${x.detail}</p>`).join("");document.querySelector("#orders").innerHTML=ord.slice(0,10).map(x=>`<p>${x.symbol} ${x.side} ${fmt(x.quantity)} · ${x.status} · ${fmt(x.fill_price)}</p>`).join("")||"No orders";}catch(e){document.querySelector("#health").textContent=e.message}}document.querySelector("#order").addEventListener("submit",async e=>{e.preventDefault();const d=new FormData(e.target);const body={asset_class:d.get("asset_class"),symbol:d.get("symbol").toUpperCase(),side:d.get("side"),quantity:Number(d.get("quantity")),mode:"paper",order_type:"market"};const r=await fetch("/api/paper/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});document.querySelector("#result").textContent=JSON.stringify(await r.json(),null,2);refresh()});refresh();setInterval(refresh,5000);
+const fmt=x=>x==null?"—":Number(x).toLocaleString(undefined,{maximumFractionDigits:6});
+async function get(path){const response=await fetch(path);if(!response.ok)throw Error(response.statusText);return response.json()}
+async function refresh(){
+  try{
+    const paths=["/api/overview","/api/markets","/api/signals","/api/positions","/api/orders","/api/automation"];
+    const data=await Promise.all(paths.map(get));
+    const overview=data[0],markets=data[1],signals=data[2],positions=data[3],orders=data[4],automation=data[5];
+    document.querySelector("#equity").textContent="$"+fmt(overview.equity);
+    document.querySelector("#cash").textContent="$"+fmt(overview.cash);
+    document.querySelector("#pnl").textContent="$"+fmt(overview.realized_pnl);
+    document.querySelector("#gross").textContent="$"+fmt(overview.gross_exposure);
+    document.querySelector("#markets").innerHTML=markets.map(item=>"<tr><td>"+item.symbol+"</td><td>"+item.asset_class+"</td><td>"+fmt(item.bid)+"</td><td>"+fmt(item.ask)+"</td><td>"+fmt(item.spread_bps)+"</td><td>"+(item.depth_available?"Available":"Unavailable")+"</td><td>"+item.source+"</td></tr>").join("")||"<tr><td colspan=7>No quotes yet</td></tr>";
+    document.querySelector("#signals").innerHTML=signals.map(item=>{
+      const strategy=item.components.auto_strategy||{},indicators=strategy.indicators||{};
+      return "<tr><td>"+item.symbol+"</td><td>"+fmt(strategy.score)+"</td><td>"+item.regime+"</td><td>"+(strategy.action||"hold")+"</td><td>"+fmt(indicators.rsi14)+"</td><td>"+fmt(indicators.ema9)+" / "+fmt(indicators.ema21)+"</td></tr>";
+    }).join("")||"<tr><td colspan=6>No signals yet</td></tr>";
+    document.querySelector("#positions").innerHTML=positions.map(item=>"<p>"+item.symbol+": "+fmt(item.quantity)+" @ "+fmt(item.average_price)+" (mark "+fmt(item.mark_price)+")</p>").join("")||"No positions";
+    document.querySelector("#health").textContent=Object.entries(overview.feed_errors).map(([key,value])=>key+": "+value).join("\n")||"Feeds reporting normally";
+    document.querySelector("#automation").textContent="Status: "+(automation.enabled?"AUTO PAPER ON":"OFF")+"\n"+automation.events.slice(0,12).map(item=>item.time+" · "+item.type+" · "+item.symbol+" · "+item.detail).join("\n");
+    document.querySelector("#orders").textContent=orders.slice(0,10).map(item=>item.symbol+" "+item.side+" "+fmt(item.quantity)+" · "+item.status+" · "+fmt(item.fill_price)+" · "+item.reason).join("\n")||"No orders";
+  }catch(error){document.querySelector("#health").textContent=error.message}
+}
+document.querySelector("#order").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const data=new FormData(event.target);
+  const body={asset_class:data.get("asset_class"),symbol:data.get("symbol").toUpperCase(),side:data.get("side"),quantity:Number(data.get("quantity")),mode:"paper",order_type:"market"};
+  const response=await fetch("/api/paper/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  document.querySelector("#result").textContent=JSON.stringify(await response.json(),null,2);
+  refresh();
+});
+document.querySelector("#run-backtest").addEventListener("click",async()=>{
+  const output=document.querySelector("#backtest-result");
+  try{
+    const candles=JSON.parse(document.querySelector("#backtest-input").value);
+    const response=await fetch("/api/backtest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({candles:candles})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.detail||"Backtest failed");
+    output.textContent=JSON.stringify(result,null,2);
+  }catch(error){output.textContent=error.message}
+});
+refresh();
+setInterval(refresh,5000);
