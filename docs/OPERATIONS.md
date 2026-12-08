@@ -22,7 +22,7 @@ The automatic research loop batches fresh market snapshots, calculates eligible 
 ## Market data
 Crypto data comes from public Bybit Spot market endpoints only. No private endpoints or order credentials are used. FX defaults to `FX_PROVIDER=manual`; no FX quotes are invented. For a USD account, USD-quoted pairs use a 1:1 quote conversion and USD-base pairs such as USDJPY use the reciprocal live pair price. Cross pairs without a direct/inverse conversion source are blocked from paper orders. The conversion is a simplified spot approximation and must be validated against broker/account conventions. MT5 can be evaluated later with the optional dependency on a Windows machine and verified broker symbol mapping. The adapter only reads market data.
 
-The crypto adapter is Bybit Spot only. The simulator blocks crypto short positions; it does not simulate margin borrowing, perpetual funding, futures, swaps or rollover charges. These costs are not applicable to the configured spot-only/long-only crypto model. Do not interpret this as a complete derivatives or leveraged-FX simulator.
+The crypto adapter is Bybit Spot only and the simulator treats USDT as USD-equivalent for paper accounting. It blocks crypto short positions and does not simulate margin borrowing, perpetual funding or futures. FX swap/rollover financing and leveraged FX contract mechanics are also not modelled. Do not interpret this as a complete derivatives or leveraged-FX simulator.
 
 ## Persistence and recovery
 SQLite is stored at `data/mahlika.db`. It stores market snapshots, orders/fills, equity telemetry and runtime state. The maintenance helper can prune old telemetry and create a consistent SQLite backup. Perform a restore drill on the target machine before relying on persistence.
