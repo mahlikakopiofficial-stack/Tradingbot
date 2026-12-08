@@ -23,6 +23,10 @@ class PaperBroker:
             self.positions[self.position_key(asset_class, symbol)] = position
         self.realized = float(state.get("realized", 0.0))
         self.risk = RiskManager(state.get("risk", {}))
+        self.pending_orders = load_runtime_state("paper_pending_orders", []) or []
+
+    def _persist_pending(self):
+        save_runtime_state("paper_pending_orders", self.pending_orders)
 
     @staticmethod
     def position_key(asset_class, symbol):
@@ -42,7 +46,9 @@ class PaperBroker:
             save_equity(self.equity(), self.cash, self.realized)
 
     def gross(self):
-        return sum(abs(p["quantity"] * p["mark_price"]) for p in self.positions.values())
+        positions = sum(abs(p["quantity"] * p["mark_price"]) for p in self.positions.values())
+        reserved = sum(float(o.get("remaining_quantity", o.get("quantity", 0))) * float(o.get("limit_price", 0)) for o in self.pending_orders)
+        return positions + reserved
 
     def equity(self):
         return self.cash + sum(
@@ -62,7 +68,7 @@ class PaperBroker:
             return True
         return False
 
-    def submit(self, request, snapshot, reason="paper_simulation"):
+    def submit(self, request, snapshot, reason="paper_simulation", fill_price_override=None):
         if not self.cfg.paper_only or request.mode != "paper":
             raise ValueError("Paper-only mode; live execution is not implemented")
         if snapshot is None or snapshot.mid is None or snapshot.mid <= 0:
@@ -108,18 +114,30 @@ class PaperBroker:
             if not approved:
                 raise ValueError(message)
 
-        if request.order_type == "limit":
+        if fill_price_override is not None:
+            fill = float(fill_price_override)
+            if fill <= 0:
+                raise ValueError("Fill price must be positive")
+        elif request.order_type == "limit":
             if request.limit_price is None:
                 raise ValueError("limit_price required")
-            crosses = (
-                request.limit_price >= mark
-                if request.side == "buy"
-                else request.limit_price <= mark
-            )
+            crosses = request.limit_price >= mark if request.side == "buy" else request.limit_price <= mark
             if not crosses:
-                raise ValueError(
-                    "Resting limit orders are not supported yet; no order was submitted."
-                )
+                now = datetime.now(UTC)
+                order = {
+                    "id": str(uuid4()), "symbol": request.symbol,
+                    "asset_class": request.asset_class, "side": request.side,
+                    "quantity": request.quantity, "remaining_quantity": request.quantity,
+                    "filled_quantity": 0.0, "order_type": "limit",
+                    "limit_price": request.limit_price, "post_only": request.post_only,
+                    "status": "open", "created_at": now.isoformat(),
+                    "expires_at": (now + timedelta(seconds=self.cfg.paper_limit_order_ttl_seconds)).isoformat(),
+                    "reason": reason, "fills": [],
+                }
+                self.pending_orders.append(order)
+                save_order(order)
+                self._persist_pending()
+                return order
             if request.post_only:
                 raise ValueError("A crossing post-only limit order would take liquidity.")
             fill = request.limit_price
@@ -218,3 +236,74 @@ class PaperBroker:
             mode="paper",
         )
         return self.submit(request, snapshot, reason=reason)
+
+    
+    def cancel_order(self, order_id):
+        for index, order in enumerate(self.pending_orders):
+            if order["id"] == order_id:
+                cancelled = self.pending_orders.pop(index)
+                cancelled["status"] = "cancelled"
+                cancelled["cancelled_at"] = datetime.now(UTC).isoformat()
+                save_order(cancelled)
+                self._persist_pending()
+                return cancelled
+        raise ValueError("No open paper order with that id")
+
+    def process_pending(self, snapshot):
+        """Process resting paper limits using conservative displayed-depth participation."""
+        age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
+        if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
+            return []
+        results = []
+        for order in list(self.pending_orders):
+            if (order["asset_class"], order["symbol"]) != (snapshot.asset_class, snapshot.symbol):
+                continue
+            if datetime.fromisoformat(order["expires_at"]) <= datetime.now(UTC):
+                self.pending_orders.remove(order)
+                order["status"] = "expired"
+                order["expired_at"] = datetime.now(UTC).isoformat()
+                save_order(order)
+                self._persist_pending()
+                results.append(order)
+                continue
+            quote = snapshot.ask if order["side"] == "buy" else snapshot.bid
+            crossed = quote is not None and (quote <= order["limit_price"] if order["side"] == "buy" else quote >= order["limit_price"])
+            if not crossed or not snapshot.depth_available:
+                continue
+            quote_depth = snapshot.ask_depth if order["side"] == "buy" else snapshot.bid_depth
+            if quote_depth is None or quote_depth <= 0:
+                continue
+            capacity = quote_depth / snapshot.mid * self.cfg.paper_fill_participation_rate
+            quantity = min(float(order["remaining_quantity"]), capacity)
+            if quantity <= 1e-12:
+                continue
+            self.pending_orders.remove(order)
+            self._persist_pending()
+            from app.models import PaperOrderRequest
+            request = PaperOrderRequest(
+                symbol=order["symbol"], asset_class=order["asset_class"],
+                side=order["side"], quantity=quantity, mode="paper"
+            )
+            try:
+                fill = self.submit(request, snapshot, reason="resting_limit_fill",
+                                   fill_price_override=float(order["limit_price"]))
+            except ValueError:
+                self.pending_orders.append(order)
+                self._persist_pending()
+                continue
+            order["filled_quantity"] = float(order["filled_quantity"]) + quantity
+            order["remaining_quantity"] = max(0.0, float(order["quantity"]) - order["filled_quantity"])
+            order["fills"].append({
+                "order_id": fill["id"], "quantity": quantity,
+                "price": fill["fill_price"], "fee": fill["fee"],
+                "timestamp": fill["created_at"],
+            })
+            order["status"] = "filled" if order["remaining_quantity"] <= 1e-12 else "partially_filled"
+            if order["status"] == "partially_filled":
+                self.pending_orders.append(order)
+            else:
+                order["completed_at"] = datetime.now(UTC).isoformat()
+            save_order(order)
+            self._persist_pending()
+            results.append(order)
+        return results
