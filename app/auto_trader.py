@@ -114,7 +114,11 @@ class AutoTrader:
             reversed_signal = signal["action"] == ("sell" if direction > 0 else "buy")
             if stopped or targeted or reversed_signal:
                 reason = "stop_loss" if stopped else "take_profit" if targeted else "opposite_signal"
-                order = self.broker.close_position(snapshot, reason)
+                try:
+                    order = self.broker.close_position(snapshot, reason)
+                except ValueError as exc:
+                    self.event("blocked_exit", snapshot.symbol, str(exc))
+                    return {"action": "blocked", "reason": str(exc)}
                 self.state.pop(key, None)
                 self.event("exit", snapshot.symbol, reason)
                 return {"action": "exit", "reason": reason, "order": order}
