@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 from app.config import get_settings
 from app.models import MarketSnapshot, PaperOrderRequest
+import pytest
+
 from app.paper import PaperBroker
 
 
@@ -45,6 +47,9 @@ def test_resting_limit_partial_fill_is_capped_by_displayed_depth(tmp_path, monke
     assert results[0]["status"] == "partially_filled"
     assert 0 < results[0]["filled_quantity"] < 1.0
     assert broker.positions["crypto:BTCUSDT"]["quantity"] == results[0]["filled_quantity"]
+    assert results[0]["fills"][0]["price"] == crossed.ask
+    expected_maker_fee = results[0]["filled_quantity"] * crossed.ask * settings.maker_fee_bps / 10000
+    assert results[0]["fills"][0]["fee"] == pytest.approx(expected_maker_fee)
     assert broker.pending_orders[0]["id"] == order["id"]
 
 
