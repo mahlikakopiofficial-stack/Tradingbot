@@ -13,7 +13,8 @@ class Settings(BaseSettings):
 
     database_path: str = "data/mahlika.db"
     paper_only: bool = True
-    auto_trade_enabled: bool = True
+    # Deliberately disabled until the user explicitly reviews configuration later.
+    auto_trade_enabled: bool = False
 
     initial_equity: float = 10000
     max_daily_loss: float = 0.02
@@ -21,6 +22,8 @@ class Settings(BaseSettings):
     max_position_notional: float = 1000
 
     risk_per_trade: float = 0.0025
+    max_portfolio_risk_fraction: float = 0.005
+    max_positions: int = 5
     stop_atr_multiple: float = 1.5
     target_atr_multiple: float = 2.25
     trailing_atr_multiple: float = 1.2
