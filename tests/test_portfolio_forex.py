@@ -14,12 +14,33 @@ def test_portfolio_budget_is_capped_and_weighted():
     assert sum(item["risk_budget"] for item in result["allocations"]) == pytest.approx(25)
 
 
-def test_portfolio_deduplicates_symbols_and_limits_positions():
+def test_portfolio_identity_includes_asset_class():
     result = allocate_signal_budgets([
-        {"symbol": f"PAIR{i}", "asset_class": "forex", "action": "buy", "score": 0.8}
-        for i in range(8)
+        {"symbol": "SAME", "asset_class": "crypto", "action": "buy", "score": 0.9},
+        {"symbol": "SAME", "asset_class": "forex", "action": "sell", "score": -0.8},
+    ], equity=10000)
+    assert {(x["asset_class"], x["symbol"]) for x in result["allocations"]} == {
+        ("crypto", "SAME"), ("forex", "SAME")
+    }
+
+
+def test_portfolio_deduplicates_same_asset_symbol_and_limits_positions():
+    result = allocate_signal_budgets([
+        {"symbol": "PAIR1", "asset_class": "forex", "action": "buy", "score": 0.8},
+        {"symbol": "PAIR1", "asset_class": "forex", "action": "sell", "score": 0.9},
+        *[
+            {"symbol": f"PAIR{i}", "asset_class": "forex", "action": "buy", "score": 0.8}
+            for i in range(2, 9)
+        ],
     ], equity=10000, max_positions=3)
     assert len(result["allocations"]) == 3
+
+
+def test_allocator_rejects_bad_budget_inputs():
+    with pytest.raises(ValueError):
+        allocate_signal_budgets([], 0)
+    with pytest.raises(ValueError):
+        allocate_signal_budgets([], 1000, risk_fraction=0.03)
 
 
 def test_fx_pip_size_and_value():
