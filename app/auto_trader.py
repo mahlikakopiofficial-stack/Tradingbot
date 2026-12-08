@@ -45,9 +45,7 @@ class AutoTrader:
         candidates = []
         for snapshot in snapshots:
             key = f"{snapshot.asset_class}:{snapshot.symbol}"
-            signal = self.strategy.evaluate(
-                list(self.history[key]), spread_bps=snapshot.spread_bps
-            )
+            signal = self.strategy.evaluate(list(self.history[key]), spread_bps=snapshot.spread_bps)
             candidates.append({
                 "symbol": snapshot.symbol,
                 "asset_class": snapshot.asset_class,
