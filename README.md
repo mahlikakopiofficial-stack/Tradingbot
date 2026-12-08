@@ -106,7 +106,8 @@ The risk controls are safeguards for the simulator, not guarantees against loss 
 | `GET /api/positions` | Simulated open positions |
 | `GET /api/orders` | Simulated order history |
 | `GET /api/equity` | Paper equity history |
-| `POST /api/paper/order` | Submit a manual simulated order |
+| `POST /api/paper/order` | Submit a manual simulated market or limit order |
+| `DELETE /api/paper/order/{order_id}` | Cancel a resting simulated limit order |
 | `POST /api/backtest` | Backtest supplied OHLCV JSON |
 | `POST /api/backtest/walk-forward` | Sequential out-of-sample paper research |
 | `GET /api/portfolio/allocation` | Portfolio allocation preview used by automatic paper sizing |
