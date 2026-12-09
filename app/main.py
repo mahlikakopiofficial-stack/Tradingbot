@@ -242,7 +242,7 @@ async def backtest_walk_forward(payload: dict):
     try:
         allow_short = payload.get("allow_short", False)
         if not isinstance(allow_short, bool):
-            raise ValueError("allow_short must be a boolean.")
+            raise TypeError("allow_short must be a boolean.")
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
