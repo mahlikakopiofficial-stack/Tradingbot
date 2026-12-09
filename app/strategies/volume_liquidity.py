@@ -58,6 +58,8 @@ def _volume_profile(candles, bins=32, value_area_fraction=0.70):
 
     poc_index = max(range(bins), key=volumes.__getitem__)
     total_volume = sum(volumes)
+    if total_volume <= 0:
+        raise ValueError("Volume profile requires positive total volume.")
     target = total_volume * float(value_area_fraction)
     left = right = poc_index
     included = volumes[poc_index]
@@ -161,7 +163,8 @@ class VolumeLiquidityStrategy:
 
     def __init__(self, lookback=100, bins=32, value_area_fraction=0.70,
                  swing_window=3, cluster_tolerance_pct=0.0015,
-                 volume_multiple=1.20, zone_tolerance_pct=0.003):
+                 volume_multiple=1.20, zone_tolerance_pct=0.003,
+                 max_spread_bps=25.0):
         self.lookback = int(lookback)
         self.bins = int(bins)
         self.value_area_fraction = float(value_area_fraction)
@@ -169,6 +172,7 @@ class VolumeLiquidityStrategy:
         self.cluster_tolerance_pct = float(cluster_tolerance_pct)
         self.volume_multiple = float(volume_multiple)
         self.zone_tolerance_pct = float(zone_tolerance_pct)
+        self.max_spread_bps = float(max_spread_bps)
 
     def evaluate(self, candles, spread_bps=None, allow_short=False):
         if not isinstance(candles, list) or len(candles) < max(50, self.lookback // 2):
@@ -189,7 +193,7 @@ class VolumeLiquidityStrategy:
         average_volume = sum(row["volume"] for row in recent) / len(recent)
         volume_ratio = current["volume"] / average_volume if average_volume > 0 else 0.0
         volume_confirmed = volume_ratio >= self.volume_multiple
-        spread_blocked = spread_bps is not None and spread_bps > 25
+        spread_blocked = spread_bps is not None and spread_bps > self.max_spread_bps
 
         def near_any(levels, price):
             return any(
