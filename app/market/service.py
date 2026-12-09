@@ -60,7 +60,7 @@ class MarketService:
         while True:
             for symbol in self.cfg.symbols("forex"):
                 await self._one(symbol, "forex", adapter)
-            await asyncio.sleep(5)
+            await asyncio.sleep(30 if adapter is self.public_fx else 5)
 
     async def _candle_loop(self, symbol, asset, adapter):
         base_key = f"{asset}:{symbol}"
