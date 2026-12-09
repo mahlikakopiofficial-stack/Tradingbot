@@ -177,31 +177,49 @@ async def risk_status():
 
 @app.get("/api/readiness")
 async def readiness():
-    stale = market.stale_keys()
-    expected_candle_keys = [
+    expected_market_keys = [
         f"crypto:{symbol}" for symbol in cfg.symbols("crypto")
     ]
-    if cfg.fx_provider.lower() == "mt5":
-        expected_candle_keys += [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
+    expected_candle_keys = list(expected_market_keys)
+    if cfg.fx_provider == "mt5":
+        fx_keys = [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
+        expected_market_keys.extend(fx_keys)
+        expected_candle_keys.extend(fx_keys)
+
+    missing_markets = [key for key in expected_market_keys if key not in market.latest]
     missing_candles = [
         key for key in expected_candle_keys
         if len(market.candle_history.get(key, [])) < 50
     ]
+    stale = [key for key in market.stale_keys() if key in expected_market_keys]
+    relevant_error_keys = set(expected_market_keys) | {
+        f"candles:{key}" for key in expected_candle_keys
+    }
+    relevant_errors = {
+        key: value for key, value in market.errors.items()
+        if key in relevant_error_keys
+    }
+    ready = not missing_markets and not missing_candles and not stale and not relevant_errors
     return {
-        "ready_to_configure": not stale and bool(market.latest) and not missing_candles,
-        "runtime_configured": False,
+        "ready_to_configure": ready,
+        "runtime_configured": bool(market.latest) and not missing_markets,
         "paper_only": True,
+        "automatic_entries_enabled": auto.enabled,
         "automation_default": "disabled",
+        "fx_provider": cfg.fx_provider,
+        "expected_market_feeds": expected_market_keys,
+        "missing_market_feeds": missing_markets,
         "feeds_seen": len(market.latest),
         "candle_histories_seen": len(market.candle_history),
         "missing_candle_history": missing_candles,
         "stale_feeds": stale,
-        "feed_errors": market.errors,
+        "feed_errors": relevant_errors,
         "external_checks_required": [
-            "Windows MetaTrader 5 read-only smoke test when FX provider is selected",
+            "Windows MT5 read-only smoke test" if cfg.fx_provider == "mt5"
+            else "MT5 setup and symbol mapping before adding forex data",
             "SQLite backup and restore drill on the target machine",
-            "Long-duration reconnect and browser end-to-end test",
-            "Volume profile and liquidity sweep behavior review against target-market completed candles",
+            "Multi-hour reconnect and browser visual check on the target machine",
+            "Review volume-profile and liquidity-sweep signals on completed target-market candles",
         ],
     }
 

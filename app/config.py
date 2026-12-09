@@ -1,7 +1,8 @@
 from functools import lru_cache
+from ipaddress import ip_address
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,24 +11,24 @@ class Settings(BaseSettings):
 
     app_name: str = "MAHLIKA Institutional Trader"
     host: str = "127.0.0.1"
-    port: int = 8000
+    port: int = Field(default=8000, ge=1024, le=65535)
 
     database_path: str = "data/mahlika.db"
     paper_only: bool = True
     # Deliberately disabled until the user explicitly reviews configuration later.
     auto_trade_enabled: bool = False
 
-    initial_equity: float = 10000
-    max_daily_loss: float = 0.02
-    max_gross_exposure: float = 1.0
-    max_position_notional: float = 1000
+    initial_equity: float = Field(default=10000, gt=0)
+    max_daily_loss: float = Field(default=0.02, gt=0, le=0.10)
+    max_gross_exposure: float = Field(default=1.0, gt=0, le=1.0)
+    max_position_notional: float = Field(default=1000, gt=0)
 
-    risk_per_trade: float = 0.0025
-    max_portfolio_risk_fraction: float = 0.005
-    max_positions: int = 5
-    stop_atr_multiple: float = 1.5
-    target_atr_multiple: float = 2.25
-    trailing_atr_multiple: float = 1.2
+    risk_per_trade: float = Field(default=0.0025, gt=0, le=0.02)
+    max_portfolio_risk_fraction: float = Field(default=0.005, gt=0, le=0.02)
+    max_positions: int = Field(default=5, ge=1, le=20)
+    stop_atr_multiple: float = Field(default=1.5, gt=0, le=20)
+    target_atr_multiple: float = Field(default=2.25, gt=0, le=50)
+    trailing_atr_multiple: float = Field(default=1.2, gt=0, le=20)
 
     # Primary completed-candle volume-profile/liquidity-sweep entry model.
     vp_lookback: int = Field(default=100, ge=50, le=500)
@@ -41,10 +42,10 @@ class Settings(BaseSettings):
     strategy_history_limit: int = Field(default=200, ge=100, le=500)
     candle_refresh_seconds: int = Field(default=60, ge=15, le=3600)
 
-    max_spread_bps: float = 25
-    taker_fee_bps: float = 6
-    maker_fee_bps: float = 2
-    sim_slippage_bps: float = 2
+    max_spread_bps: float = Field(default=25, gt=0, le=500)
+    taker_fee_bps: float = Field(default=6, ge=0, le=500)
+    maker_fee_bps: float = Field(default=2, ge=0, le=500)
+    sim_slippage_bps: float = Field(default=2, ge=0, le=500)
     paper_limit_order_ttl_seconds: int = Field(default=300, gt=0, le=86400)
     paper_fill_participation_rate: float = Field(default=0.10, gt=0, le=1)
 
@@ -52,6 +53,43 @@ class Settings(BaseSettings):
     fx_provider: str = "manual"
     fx_account_currency: str = "USD"
     fx_symbols: str = "EURUSD,GBPUSD,USDJPY,AUDUSD"
+
+    @field_validator("host")
+    @classmethod
+    def require_loopback_host(cls, value):
+        normalized = value.strip().lower()
+        if normalized == "localhost":
+            return "127.0.0.1"
+        try:
+            address = ip_address(normalized)
+        except ValueError as exc:
+            raise ValueError("HOST must be localhost or a loopback IP address.") from exc
+        if not address.is_loopback:
+            raise ValueError("HOST must be localhost or a loopback IP address; public binding is disabled.")
+        return normalized
+
+    @field_validator("paper_only")
+    @classmethod
+    def require_paper_mode(cls, value):
+        if value is not True:
+            raise ValueError("PAPER_ONLY must remain true; live execution is not supported.")
+        return value
+
+    @field_validator("fx_provider")
+    @classmethod
+    def validate_fx_provider(cls, value):
+        normalized = value.strip().lower()
+        if normalized not in {"manual", "mt5"}:
+            raise ValueError("FX_PROVIDER must be either 'manual' or 'mt5'.")
+        return normalized
+
+    @field_validator("strategy_timeframe")
+    @classmethod
+    def validate_strategy_timeframe(cls, value):
+        allowed = {"1", "3", "5", "15", "30", "60", "120", "240", "360", "720", "D", "W", "M"}
+        if value not in allowed:
+            raise ValueError("Unsupported Bybit strategy timeframe.")
+        return value
 
     @property
     def db_path(self):

@@ -36,3 +36,6 @@ jobs:
       - name: Pytest
         working-directory: source
         run: pytest -q
+      - name: SQLite backup and restore drill
+        working-directory: source
+        run: python scripts/verify_local.py --database-only

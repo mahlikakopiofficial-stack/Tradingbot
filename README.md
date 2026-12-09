@@ -28,14 +28,18 @@ Python 3.11 or newer is required.
 
 ### Windows PowerShell
 
+Run the safe setup script from the repository root:
+
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-Copy-Item .env.example .env
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\scripts\setup_windows.ps1
+.\scripts\verify_windows.ps1
+.\scripts\start_windows.ps1
 ```
+
+Then open `http://127.0.0.1:8000` in your browser. Setup selects Python 3.11+ (preferring 3.11), creates the virtual environment, preserves unrelated local settings, enforces loopback + paper-only + automatic-entry-off settings, runs Ruff/Pytest and performs a SQLite backup/restore drill.
+
+If MetaTrader 5 is installed on this Windows PC and you want its read-only package installed, run ` .\scripts\setup_windows.ps1 -WithMt5`. The default remains `FX_PROVIDER=manual`; change it to `mt5` only after confirming the terminal is installed, logged into the intended demo environment, and the broker's exact symbols are known. No MT5 trading or order permissions are used.
 
 ### macOS / Linux
 
@@ -148,3 +152,10 @@ Non-crossing paper limit orders are persisted with expiry and can be cancelled. 
 
 ## Asset accounting limitations
 FX paper accounting requires an explicit quote-to-account conversion. The included USD conversion handles pairs quoted in USD and USD-base pairs using the reciprocal spot price; unsupported cross-currency pairs are blocked unless a conversion is supplied. Crypto is Bybit Spot simulation only: USDT is treated as USD-equivalent, and short positions, borrowing, perpetual funding and derivatives are not implemented. FX rollover/swap financing is not modelled.
+
+
+## Safe runtime configuration
+
+The application rejects non-loopback host bindings and rejects `PAPER_ONLY=false`. The supported default is `HOST=127.0.0.1`, `PAPER_ONLY=true`, `AUTO_TRADE_ENABLED=false`, and `FX_PROVIDER=manual`. The Windows setup script reapplies those safety settings without replacing other local settings. Never expose this dashboard to a public network. No exchange trading API keys are needed or supported.
+
+For local diagnostics, run `python scripts/verify_local.py --database-only` while the app is stopped. On Windows, `scripts/verify_windows.ps1` starts a temporary local server, checks the read-only API and dashboard assets, then stops that server. It does not submit a paper order.
