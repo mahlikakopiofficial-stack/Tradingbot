@@ -63,3 +63,33 @@ The GitHub Actions run used 2,880 completed 15-minute Yahoo Finance crypto candl
 **Interpretation:** this sample did not demonstrate a positive edge after the modeled costs. All three independent simulations lost money, and each profit factor was below 1. Do not describe the strategy as profitable or ready for live use. A longer, pre-registered out-of-sample and walk-forward evaluation would be required before drawing broader conclusions.
 
 The initial Bybit request from the GitHub-hosted runner returned HTTP 403. Bybit's official API documentation states that US and Mainland China IP addresses are restricted; the run therefore used Yahoo's public USD-quoted crypto series rather than attempting to evade that restriction. This is a cross-venue proxy and must not be represented as Bybit-native execution data.
+
+
+## EMA20 + VWAP + Volume Profile strategy (2026-12-09)
+
+The latest 30-day paper run uses the simplified strategy requested for research:
+- EMA 20 on close, HLC3 (typical/average price), and open.
+- Crypto session VWAP reset at 00:00 UTC.
+- Rolling Volume Profile over the prior 96 completed 15-minute candles, with 24 bins and a 70% value area. The signal candle is excluded from the profile.
+- Long signal: all three EMA values slope upward, the signal candle tests the EMA/VWAP area and closes above all three EMAs and VWAP, and price is between POC and the upper value area (with a small ATR allowance).
+- Short signal: the inverse conditions. The crypto Spot backtest has short entries disabled.
+- Paper execution: next-candle open, existing ATR stop/target/trailing rules, stop-first assumption if both stop and target are touched.
+
+### Observed 30-day paper results
+
+The run used 2,880 completed 15-minute candles per symbol from Yahoo Finance's public USD-quoted crypto history. Each symbol was an independent $1,000 paper simulation. Costs were assumed at 10 bps full spread, 6 bps taker fee per side, and 2 bps slippage per side.
+
+| Symbol proxy | Bars | Trades | Net P&L | Return | Win rate | Max drawdown | Profit factor |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BTC-USD (BTCUSDT label) | 2,880 | 75 | -$68.83 | -6.8834% | 12.00% | 7.1681% | 0.1758 |
+| ETH-USD (ETHUSDT label) | 2,880 | 74 | -$57.86 | -5.7864% | 17.57% | 6.2288% | 0.2921 |
+| SOL-USD (SOLUSDT label) | 2,880 | 72 | -$32.90 | -3.2905% | 27.78% | 3.6536% | 0.5672 |
+
+**Interpretation:** this specific 30-day sample was negative on all three symbols after modeled costs. The strategy did not demonstrate a positive edge in this test. This is not a forecast and should not be used as a basis for real-money trading.
+
+### Data limitations
+
+- Yahoo Finance USD-quoted candles are a cross-venue proxy, not Bybit-native prices or historical bid/ask quotes.
+- Volume Profile is estimated by distributing each candle's reported volume evenly across its high-low range; it is not true trade-level volume-at-price.
+- VWAP uses the crypto UTC calendar day as its reset session. Different session anchors may change results.
+- A 30-day test is a small sample. Longer, untouched out-of-sample and walk-forward tests are needed before drawing broader conclusions.
