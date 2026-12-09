@@ -41,3 +41,12 @@ SQLite is stored at `data/mahlika.db`. It stores market snapshots, orders/fills,
 - Multi-hour public-feed reconnect/restart test.
 - Browser end-to-end test against a running local server.
 - FX account-currency conversion feed and contract metadata before FX-specific sizing research. Missing conversion must remain an explicit block, not an assumed rate.
+
+
+## Windows setup and local verification
+
+From PowerShell at the repository root, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then ` .\scripts\setup_windows.ps1`, ` .\scripts\verify_windows.ps1`, and finally ` .\scripts\start_windows.ps1`. Open only `http://127.0.0.1:8000`. The setup script prefers Python 3.11, accepts newer Python versions, installs development dependencies, enforces `HOST=127.0.0.1`, `PAPER_ONLY=true`, `AUTO_TRADE_ENABLED=false` and `FX_PROVIDER=manual`, then runs static checks, unit tests and a SQLite backup/restore integrity drill.
+
+Use ` .\scripts\setup_windows.ps1 -WithMt5` only when the local MetaTrader 5 terminal is installed. This installs the optional read-only Python package but does not change `FX_PROVIDER` from `manual`. After the terminal is verified and broker symbol names are confirmed, change only `FX_PROVIDER=mt5` in the local ignored `.env`, restart the local app, and inspect `/api/readiness` and `/api/health`. Do not put MT5 passwords or exchange keys in the project configuration.
+
+The HTTP smoke script checks the health, overview, market, signal, automation, risk, readiness, positions, orders and equity endpoints, plus dashboard HTML/JavaScript assets. It never sends an order. A visual browser inspection and multi-hour feed soak still require the target PC. The readiness endpoint checks every configured market feed and completed-candle history, rather than treating one successful feed as sufficient.
