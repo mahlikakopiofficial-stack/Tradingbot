@@ -2,7 +2,7 @@
 
 ## Scope
 
-The historical runner uses public Bybit Spot OHLCV candles only. It is read-only and runs the existing strategy through the paper backtest engine. It does not connect to private endpoints or submit orders.
+The historical runner uses Yahoo Finance's public crypto chart feed for BTC-USD, ETH-USD and SOL-USD, mapped to the project's BTCUSDT, ETHUSDT and SOLUSDT research labels. It is read-only and runs the existing strategy through the paper backtest engine. Yahoo's USD-quoted series are a cross-venue proxy; they are not Bybit's own execution prices. It does not connect to private endpoints or submit orders.
 
 The default run is 30 calendar days of 15-minute BTCUSDT, ETHUSDT and SOLUSDT candles (2,880 completed candles per symbol). It refuses to emit a report if the candle count, first/last timestamp, or 15-minute continuity check fails.
 
@@ -15,7 +15,7 @@ The simulator includes:
 - risk sizing adjusted for estimated round-trip fees, spread and slippage;
 - mark-to-market equity that includes estimated exit-side costs.
 
-The spread is an assumption, not measured historical spread. Bybit public OHLCV does not contain historical bid/ask quotes or order-book depth. A positive result under this model is not proof of executable profitability.
+The spread is an assumption, not measured historical spread. Yahoo OHLCV does not contain historical bid/ask quotes or order-book depth. A positive result under this model is not proof of executable profitability.
 
 ## Strategy limitations
 
@@ -47,4 +47,4 @@ Do not tune parameters against the same period used to claim performance. Do not
 python scripts/backtest_30d.py --days 30 --symbols BTCUSDT,ETHUSDT,SOLUSDT --spread-bps 10
 ```
 
-The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs.
+The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs. The market data source must not be misrepresented as Bybit data.
