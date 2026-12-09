@@ -58,6 +58,59 @@ def test_strategy_uses_latest_completed_candle_and_returns_context():
     assert "liquidity_sell_side" in result["indicators"]
 
 
+
+def sweep_candles(direction):
+    rows = []
+    for index in range(100):
+        if direction == "long":
+            pivot = index % 10 == 5
+            high, low = (100.8, 99.0) if pivot else (101.5, 99.5)
+            open_price, close = 100.0, 100.1
+        else:
+            pivot = index % 10 == 5
+            high, low = (101.5, 99.2) if pivot else (101.0, 99.0)
+            open_price, close = 100.5, 100.4
+        rows.append({
+            "timestamp": f"2026-02-{1 + index // 24:02d}T{index % 24:02d}:00:00Z",
+            "open": open_price, "high": high, "low": low,
+            "close": close, "volume": 100,
+        })
+    if direction == "long":
+        rows.append({
+            "timestamp": "2026-02-05T04:00:00Z",
+            "open": 100.0, "high": 101.0, "low": 98.8,
+            "close": 100.4, "volume": 300,
+        })
+    else:
+        rows.append({
+            "timestamp": "2026-02-05T04:00:00Z",
+            "open": 101.1, "high": 101.7, "low": 100.5,
+            "close": 100.8, "volume": 300,
+        })
+    return rows
+
+
+def test_long_entry_requires_sell_side_sweep_profile_location_and_volume():
+    result = VolumeLiquidityStrategy().evaluate(
+        sweep_candles("long"), spread_bps=8, allow_short=False
+    )
+    assert result["action"] == "buy"
+    assert result["entry_allowed"] is True
+    assert result["indicators"]["swept_sell_side"]
+    assert result["indicators"]["volume_confirmed"] is True
+
+
+def test_short_entry_requires_permission_but_setup_is_still_reported_for_spot_exit():
+    candles = sweep_candles("short")
+    spot_result = VolumeLiquidityStrategy().evaluate(candles, spread_bps=8, allow_short=False)
+    assert spot_result["action"] == "sell"
+    assert spot_result["entry_allowed"] is False
+    assert spot_result["indicators"]["swept_buy_side"]
+
+    fx_result = VolumeLiquidityStrategy().evaluate(candles, spread_bps=8, allow_short=True)
+    assert fx_result["action"] == "sell"
+    assert fx_result["entry_allowed"] is True
+
 def test_strategy_requires_completed_candle_warmup():
     result = VolumeLiquidityStrategy().evaluate(sample_candles(30))
     assert result["ready"] is False
