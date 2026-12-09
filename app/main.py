@@ -183,7 +183,7 @@ async def readiness():
         f"crypto:{symbol}" for symbol in cfg.symbols("crypto")
     ]
     expected_candle_keys = list(expected_market_keys)
-    if cfg.fx_provider in {"mt5", "public"}
+    if cfg.fx_provider in {"mt5", "public"}:
         fx_keys = [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
         expected_market_keys.extend(fx_keys)
         expected_candle_keys.extend(fx_keys)
