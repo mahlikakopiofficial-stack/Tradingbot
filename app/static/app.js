@@ -38,6 +38,11 @@ document.querySelector("#run-bybit").addEventListener("click",()=>{
   const interval=encodeURIComponent(document.querySelector("#backtest-interval").value);
   showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=200");
 });
+document.querySelector("#run-public-fx").addEventListener("click",()=>{
+  const symbol=encodeURIComponent(document.querySelector("#public-fx-symbol").value.trim().toUpperCase());
+  const interval=encodeURIComponent(document.querySelector("#public-fx-interval").value);
+  showBacktest("/api/backtest/fx/"+symbol+"?interval="+interval+"&limit=200");
+});
 document.querySelector("#run-mt5").addEventListener("click",()=>{
   const symbol=encodeURIComponent(document.querySelector("#mt5-symbol").value.trim().toUpperCase());
   const timeframe=encodeURIComponent(document.querySelector("#mt5-timeframe").value);
