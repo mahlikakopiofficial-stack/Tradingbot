@@ -106,8 +106,8 @@ def main():
     parser.add_argument("--spread-bps", type=float, default=10.0)
     parser.add_argument("--output", default="reports/backtest-30d.json")
     args = parser.parse_args()
-    if not 1 <= args.days <= 365:
-        parser.error("--days must be between 1 and 365")
+    if not 1 <= args.days <= 60:
+        parser.error("--days must be between 1 and 60; Yahoo Finance 5m history is limited.")
     symbols = [p.strip().upper() for p in args.symbols.split(",") if p.strip()]
     if not symbols:
         parser.error("At least one symbol is required.")
