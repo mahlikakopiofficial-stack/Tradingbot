@@ -80,7 +80,7 @@ async def _run(days, symbols, spread_bps):
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "paper_only": True,
-        "strategy": "volume_profile_liquidity_sweep",
+        "strategy": "ema20_vwap_volume_profile",
         "timeframe": "15m",
         "days": days,
         "initial_equity_per_symbol_usd": settings.initial_equity,
