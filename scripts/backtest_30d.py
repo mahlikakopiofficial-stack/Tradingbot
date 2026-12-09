@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app.backtest import run_backtest
 from app.config import get_settings
-from app.market.bybit import BybitPublic
+from app.market.yahoo_crypto import YahooCryptoPublic
 
 
 def _range(days, interval_minutes=15):
@@ -20,7 +20,7 @@ def _range(days, interval_minutes=15):
 
 async def _run(days, symbols, spread_bps):
     settings = get_settings()
-    adapter = BybitPublic()
+    adapter = YahooCryptoPublic()
     start, end = _range(days)
     expected_step = 15 * 60
     results = {}
@@ -73,7 +73,7 @@ async def _run(days, symbols, spread_bps):
             "data_start": timestamps[0].isoformat(),
             "data_end": timestamps[-1].isoformat(),
             "missing_candle_gaps": len(gaps),
-            "data_source": "Bybit public Spot historical OHLCV",
+            "data_source": "Yahoo Finance public crypto OHLCV (USD-quoted proxy)",
             "spread_assumption_bps": spread_bps,
         })
         results[symbol] = report
@@ -87,7 +87,8 @@ async def _run(days, symbols, spread_bps):
         "symbols": results,
         "note": (
             "Independent per-symbol simulations; not a combined portfolio. "
-            "Fees and slippage use configured assumptions. Results are historical "
+            "Yahoo USD-quoted prices are a cross-venue proxy, not Bybit execution prices. "
+            "Spread, fees and slippage are assumptions. Results are historical "
             "simulation only and do not predict future performance."
         ),
     }
@@ -95,7 +96,7 @@ async def _run(days, symbols, spread_bps):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run a paper-only Bybit Spot 15m historical backtest."
+        description="Run a paper-only Yahoo Finance crypto 15m historical backtest."
     )
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
