@@ -82,7 +82,7 @@ This repository is a local educational paper simulator, not a live trading syste
 
 ## Still requires the user's target Windows PC
 
-Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect the dashboard in a browser using `scripts/start_windows.ps1`. MT5 terminal login, broker-specific symbol mapping, multi-hour reconnect soak and visual browser review cannot be certified by hosted CI. The project must remain paper-only; no live exchange order pathway is implemented.
+Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect the dashboard in a browser using `scripts/start_windows.ps1`. Public FX feed availability/freshness, Yahoo rate limits, multi-hour reconnect soak and visual browser review cannot be certified by hosted CI. MT5 terminal checks apply only if that optional provider is selected. The project must remain paper-only; no live exchange order pathway is implemented.
 
 ## Fresh $1,000 paper profile and public FX / timeframe implementation
 
