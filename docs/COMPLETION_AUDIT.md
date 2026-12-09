@@ -70,3 +70,16 @@ These tasks cannot be honestly certified by hosted Linux unit tests alone:
 4. Review simulator behavior and model limitations before any later configuration decisions.
 
 This repository is a local educational paper simulator, not a live trading system. No live order execution is implemented.
+
+
+## Windows configuration and verification tooling follow-up
+
+- Added safe Windows setup, launcher and HTTP smoke-test scripts.
+- Setup accepts Python 3.11+ (prefers 3.11), preserves unrelated local .env values and enforces loopback-only, paper-only, automatic-entry-disabled and manual-FX defaults.
+- Added a local SQLite integrity and backup/restore drill that writes only to a temporary restore file and does not replace the user's database.
+- Readiness now checks all configured quote feeds and completed-candle history and ignores intentionally unconfigured FX when `FX_PROVIDER=manual`.
+- Runtime configuration rejects public host binding, disabling paper-only mode, unsupported FX provider values and invalid risk bounds.
+
+## Still requires the user's target Windows PC
+
+Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect the dashboard in a browser using `scripts/start_windows.ps1`. MT5 terminal login, broker-specific symbol mapping, multi-hour reconnect soak and visual browser review cannot be certified by hosted CI. The project must remain paper-only; no live exchange order pathway is implemented.
