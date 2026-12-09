@@ -163,3 +163,13 @@ FX paper accounting requires an explicit quote-to-account conversion. The includ
 The application rejects non-loopback host bindings and rejects `PAPER_ONLY=false`. The configured profile uses `HOST=127.0.0.1`, `PAPER_ONLY=true`, `AUTO_TRADE_ENABLED=false`, `INITIAL_EQUITY=1000`, `DATABASE_PATH=data/mahlika-paper-1000.db`, `FX_PROVIDER=public`, and `MARKET_TIMEFRAMES=1,5,15,30,60,240,D,W`. The new database path isolates this account from previous project data. The Windows setup script reapplies those safety settings without replacing other local settings. Never expose this dashboard to a public network. No exchange trading API keys are needed or supported.
 
 For local diagnostics, run `python scripts/verify_local.py --database-only` while the app is stopped. On Windows, `scripts/verify_windows.ps1` starts a temporary local server, checks the read-only API and dashboard assets, then stops that server. It does not submit a paper order.
+
+## Alternative EMA59/EMA200 research strategy
+
+A separate, selectable historical paper strategy combines a fresh EMA59/EMA200 cross with Wilder RSI(14) and relative volume confirmation. Long entries require RSI 52–70; short signals require RSI 30–48; signal-candle volume must be at least 1.20× the previous 20-candle average. The backtest enters on the next candle and uses the shared ATR stop, target, trailing and cost model. Crypto Spot shorts remain disabled by default.
+
+Run it independently from the existing structure-breakout research strategy:
+
+    python scripts/backtest_30d.py --days 30 --strategy ema59_200_rsi_volume --symbols BTCUSDT,ETHUSDT,SOLUSDT --spread-bps 10
+
+This is not the dashboard's active strategy and does not enable automatic execution. EMA crossover systems can whipsaw in sideways conditions; the RSI and volume filters are hypotheses to validate, not proof of profitability. Evaluate longer historical periods and untouched walk-forward windows before drawing conclusions.
