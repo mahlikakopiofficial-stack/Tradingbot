@@ -1,13 +1,19 @@
 from math import isfinite
 
-from app.strategies.structure_breakout import StructureBreakoutStrategy
-from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
+SUPPORTED_STRATEGIES = (
+    "three_swing_structure_breakout",
+    "ema59_200_rsi_volume",
+)
 
 
-SUPPORTED_STRATEGIES = {
-    "three_swing_structure_breakout": StructureBreakoutStrategy,
-    "ema59_200_rsi_volume": Ema59_200RsiVolumeStrategy,
-}
+def _build_strategy(strategy_name):
+    if strategy_name == "ema59_200_rsi_volume":
+        from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
+
+        return Ema59_200RsiVolumeStrategy()
+    from app.strategies.structure_breakout import StructureBreakoutStrategy
+
+    return StructureBreakoutStrategy()
 
 
 def _validate_candles(candles):
@@ -82,7 +88,7 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
         choices = ", ".join(sorted(SUPPORTED_STRATEGIES))
         raise ValueError(f"Unsupported strategy_name. Choose one of: {choices}.")
 
-    strategy = SUPPORTED_STRATEGIES[strategy_name]()
+    strategy = _build_strategy(strategy_name)
     equity, peak, max_drawdown = float(initial_equity), float(initial_equity), 0.0
     trades, curve, position = [], [{"timestamp": data[0]["timestamp"], "equity": float(initial_equity)}], None
 
