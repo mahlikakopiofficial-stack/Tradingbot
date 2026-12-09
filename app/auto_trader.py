@@ -43,10 +43,30 @@ class AutoTrader:
         })
         self.events = self.events[:100]
 
+    def _active_instrument_keys(self):
+        keys = {
+            self.broker.position_key(position.get("asset_class", "crypto"), position.get("symbol", ""))
+            for position in self.broker.positions.values()
+            if abs(float(position.get("quantity", 0.0))) > 1e-12
+        }
+        keys.update(
+            self.broker.position_key(order.get("asset_class", "crypto"), order.get("symbol", ""))
+            for order in self.broker.pending_orders
+            if order.get("status") in ("open", "partially_filled")
+            and float(order.get("remaining_quantity", order.get("quantity", 0.0))) > 1e-12
+        )
+        return keys
+
     def _portfolio_allocations(self, snapshots, candles_by_key):
+        active_keys = self._active_instrument_keys()
+        available_slots = self.cfg.max_positions - len(active_keys)
+        if available_slots <= 0:
+            return {"paper_only": True, "allocations": [], "total_risk_budget": 0.0}
         candidates = []
         for snapshot in snapshots:
             key = f"{snapshot.asset_class}:{snapshot.symbol}"
+            if self.broker.position_key(snapshot.asset_class, snapshot.symbol) in active_keys:
+                continue
             signal = self.strategy.evaluate(
                 candles_by_key.get(key, []), spread_bps=snapshot.spread_bps,
                 allow_short=snapshot.asset_class == "forex",
@@ -60,8 +80,11 @@ class AutoTrader:
                 "score": signal["score"],
             })
         return allocate_signal_budgets(
-            candidates, self.broker.equity(),
-            self.cfg.max_portfolio_risk_fraction, self.cfg.max_positions
+            candidates,
+            self.broker.equity(),
+            risk_fraction=self.cfg.max_portfolio_risk_fraction,
+            max_positions=available_slots,
+            max_per_signal_fraction=self.cfg.risk_per_trade,
         )
 
     def process_batch(self, snapshots, candles_by_key=None):
@@ -137,6 +160,8 @@ class AutoTrader:
                 return {"action": "exit", "reason": reason, "order": order}
             return {"action": "manage", "stop": state["stop"], "target": state["target"]}
 
+        if self.broker.position_key(snapshot.asset_class, snapshot.symbol) in self._active_instrument_keys():
+            return {"action": "hold", "reason": "An open or pending paper order already occupies this instrument slot"}
         if not signal["ready"] or signal["action"] not in ("buy", "sell"):
             return {"action": "hold", "signal": signal}
         # For crypto Spot, "sell" is exit-only and cannot create a short.
