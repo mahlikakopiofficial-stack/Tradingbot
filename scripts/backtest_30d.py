@@ -18,7 +18,7 @@ def _range(days, interval_minutes=15):
     return start, end
 
 
-async def _run(days, symbols):
+async def _run(days, symbols, spread_bps):
     settings = get_settings()
     adapter = BybitPublic()
     start, end = _range(days)
@@ -42,7 +42,12 @@ async def _run(days, symbols):
             if (timestamps[index] - timestamps[index - 1]).total_seconds() != expected_step
         ]
         expected_bars = days * 24 * 4
-        if len(candles) != expected_bars or gaps:
+        if (
+            len(candles) != expected_bars
+            or gaps
+            or timestamps[0] != start
+            or timestamps[-1] != end
+        ):
             raise RuntimeError(
                 f"{symbol}: refusing an incomplete backtest; "
                 f"expected {expected_bars} bars, received {len(candles)}, "
@@ -55,6 +60,7 @@ async def _run(days, symbols):
             max_position_notional=settings.max_position_notional,
             fee_bps=settings.taker_fee_bps,
             slippage_bps=settings.sim_slippage_bps,
+            spread_bps=spread_bps,
             stop_atr_multiple=settings.stop_atr_multiple,
             target_atr_multiple=settings.target_atr_multiple,
             trailing_atr_multiple=settings.trailing_atr_multiple,
@@ -68,6 +74,7 @@ async def _run(days, symbols):
             "data_end": timestamps[-1].isoformat(),
             "missing_candle_gaps": len(gaps),
             "data_source": "Bybit public Spot historical OHLCV",
+            "spread_assumption_bps": spread_bps,
         })
         results[symbol] = report
     return {
@@ -92,6 +99,7 @@ def main():
     )
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
+    parser.add_argument("--spread-bps", type=float, default=10.0)
     parser.add_argument("--output", default="reports/backtest-30d.json")
     args = parser.parse_args()
     if not 1 <= args.days <= 365:
@@ -99,8 +107,10 @@ def main():
     symbols = [part.strip().upper() for part in args.symbols.split(",") if part.strip()]
     if not symbols:
         parser.error("At least one symbol is required.")
+    if args.spread_bps < 0 or args.spread_bps > 500:
+        parser.error("--spread-bps must be between 0 and 500")
 
-    report = asyncio.run(_run(args.days, symbols))
+    report = asyncio.run(_run(args.days, symbols, args.spread_bps))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
