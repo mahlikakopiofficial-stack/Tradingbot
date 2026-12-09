@@ -57,6 +57,79 @@ class BybitPublic:
             symbol, book.get("b", []), book.get("a", []), timestamp=timestamp
         )
 
+    async def candles_range(self, symbol, interval="15", start=None, end=None):
+        """Fetch a complete UTC candle range using Bybit's 1,000-row pagination.
+
+        start/end must be timezone-aware datetimes. The returned candles are
+        chronological, deduplicated, and exclude the currently forming candle.
+        """
+        allowed = {
+            "1", "3", "5", "15", "30", "60", "120",
+            "240", "360", "720", "D", "W", "M",
+        }
+        if interval not in allowed:
+            raise ValueError("Unsupported Bybit candle interval.")
+        if start is None or end is None or start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("start and end must be timezone-aware datetimes.")
+        start_ms = int(start.timestamp() * 1000)
+        end_ms = int(end.timestamp() * 1000)
+        if start_ms >= end_ms:
+            raise ValueError("start must be earlier than end.")
+
+        candles_by_start = {}
+        cursor_end = end_ms
+        async with httpx.AsyncClient(timeout=20) as client:
+            while cursor_end >= start_ms:
+                response = await client.get(
+                    self.KLINE,
+                    params={
+                        "category": "spot",
+                        "symbol": symbol.upper(),
+                        "interval": interval,
+                        "start": start_ms,
+                        "end": cursor_end,
+                        "limit": 1000,
+                    },
+                )
+                response.raise_for_status()
+                body = response.json()
+                if body.get("retCode") != 0:
+                    raise RuntimeError(body.get("retMsg", "Bybit kline request failed"))
+                rows = body.get("result", {}).get("list", [])
+                if not rows:
+                    break
+
+                page_starts = []
+                now = datetime.now(UTC)
+                for row in rows:
+                    start_value = int(row[0])
+                    page_starts.append(start_value)
+                    candle_start = datetime.fromtimestamp(start_value / 1000, tz=UTC)
+                    if start_value < start_ms or start_value > end_ms:
+                        continue
+                    if self._interval_end(candle_start, interval) > now:
+                        continue
+                    candles_by_start[start_value] = {
+                        "timestamp": candle_start.isoformat(),
+                        "open": float(row[1]),
+                        "high": float(row[2]),
+                        "low": float(row[3]),
+                        "close": float(row[4]),
+                        "volume": float(row[5]),
+                    }
+
+                oldest = min(page_starts)
+                if oldest <= start_ms or oldest >= cursor_end:
+                    break
+                cursor_end = oldest - 1
+
+        result = [candles_by_start[key] for key in sorted(candles_by_start)]
+        if len(result) < 40:
+            raise RuntimeError(
+                f"Bybit returned only {len(result)} completed candles for the requested range."
+            )
+        return result
+
     async def candles(self, symbol, interval="15", limit=200):
         allowed = {
             "1", "3", "5", "15", "30", "60", "120",
