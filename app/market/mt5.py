@@ -7,15 +7,22 @@ from app.models import MarketSnapshot
 
 
 class MT5ReadOnly:
+    def __init__(self):
+        # MT5 initialize/shutdown is process-global. Serialize quote and history
+        # reads so concurrent polling tasks cannot shut down each other's session.
+        self._terminal_lock = asyncio.Lock()
+
     async def snapshot(self, symbol):
-        return await asyncio.to_thread(self._snapshot_sync, symbol)
+        async with self._terminal_lock:
+            return await asyncio.to_thread(self._snapshot_sync, symbol)
 
     async def candles(self, symbol, timeframe="M15", limit=200):
         if not 40 <= int(limit) <= 5000:
             raise ValueError("MT5 candle limit must be between 40 and 5000.")
-        return await asyncio.to_thread(
-            self._candles_sync, symbol, timeframe.upper(), int(limit)
-        )
+        async with self._terminal_lock:
+            return await asyncio.to_thread(
+                self._candles_sync, symbol, timeframe.upper(), int(limit)
+            )
 
     @staticmethod
     def _module():
