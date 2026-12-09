@@ -13,7 +13,7 @@
 </header>
 <main>
   <div class="cards">
-    <article>Paper equity<strong id="equity">$10,000</strong></article>
+    <article>Paper equity<strong id="equity">$1,000</strong></article>
     <article>Cash<strong id="cash">—</strong></article>
     <article>Realized P&amp;L<strong id="pnl">—</strong></article>
     <article>Gross exposure<strong id="gross">—</strong></article>
@@ -21,6 +21,11 @@
   <section>
     <h2>Live market monitor</h2>
     <table><thead><tr><th>Symbol</th><th>Class</th><th>Bid</th><th>Ask</th><th>Spread bps</th><th>Depth</th><th>Source</th></tr></thead><tbody id="markets"></tbody></table>
+  </section>
+  <section>
+    <h2>Multi-timeframe coverage</h2>
+    <p>Intervals: 1m · 5m · 15m · 30m · 1h · 4h · 1d · 1w. The 15m series remains the primary signal timeframe.</p>
+    <pre id="timeframes">Loading candle coverage…</pre>
   </section>
   <section>
     <h2>Strategy intelligence</h2>
@@ -33,7 +38,7 @@
   <section><h2>Automatic paper activity</h2><div id="automation">Loading…</div></section>
   <section>
     <h2>Historical backtest</h2>
-    <p>Fetch public crypto candles from Bybit, or read historical FX candles from a local MT5 terminal. These endpoints only retrieve data and simulate results.</p>
+    <p>Fetch public crypto candles from Bybit and indicative public FX history from Yahoo Finance, subject to provider limits. These endpoints only retrieve data and simulate results.</p>
     <div class="backtest-controls">
       <input id="backtest-symbol" value="BTCUSDT" aria-label="Symbol">
       <select id="backtest-interval">
