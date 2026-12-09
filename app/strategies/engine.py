@@ -11,11 +11,18 @@ class StrategyEngine:
         self.strategy = VolumeLiquidityStrategy(**self.cfg.strategy_parameters())
 
     def evaluate(self, snapshot, candles=None):
-        result = self.strategy.evaluate(
-            candles or [],
-            spread_bps=snapshot.spread_bps,
-            allow_short=snapshot.asset_class == "forex",
-        )
+        try:
+            result = self.strategy.evaluate(
+                candles or [],
+                spread_bps=snapshot.spread_bps,
+                allow_short=snapshot.asset_class == "forex",
+            )
+        except ValueError as exc:
+            result = {
+                "ready": False, "action": "hold", "entry_allowed": False,
+                "score": 0.0, "reason": f"Signal unavailable: {exc}",
+                "indicators": {}, "rationale": ["Insufficient or unusable candle data; no signal emitted."],
+            }
         spread = snapshot.spread_bps
         if snapshot.asset_class == "forex" and spread is None:
             result["entry_allowed"] = False
