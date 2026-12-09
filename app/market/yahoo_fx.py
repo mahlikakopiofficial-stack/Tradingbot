@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from typing import ClassVar
 
 import httpx
 
@@ -10,13 +11,13 @@ class YahooFXPublic:
     """Unofficial Yahoo Finance public chart feed; read-only and best-effort."""
 
     CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
-    TICKERS = {
+    TICKERS: ClassVar[dict[str, str]] = {
         "EURUSD": "EURUSD=X",
         "GBPUSD": "GBPUSD=X",
         "USDJPY": "USDJPY=X",
         "AUDUSD": "AUDUSD=X",
     }
-    INTERVALS = {
+    INTERVALS: ClassVar[dict[str, str]] = {
         "1": "1m", "5": "5m", "15": "15m", "30": "30m",
         "60": "60m", "240": "60m", "D": "1d", "W": "1wk",
     }
