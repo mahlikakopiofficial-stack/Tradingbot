@@ -130,6 +130,8 @@ async def portfolio_allocation():
         }
     candidates = []
     for snapshot in market.latest.values():
+        if snapshot.asset_class == "forex" and snapshot.spread_bps is None:
+            continue
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
         if broker.position_key(snapshot.asset_class, snapshot.symbol) in active_keys:
             continue
