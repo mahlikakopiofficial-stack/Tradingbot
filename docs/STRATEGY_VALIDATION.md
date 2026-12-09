@@ -48,3 +48,18 @@ python scripts/backtest_30d.py --days 30 --symbols BTCUSDT,ETHUSDT,SOLUSDT --spr
 ```
 
 The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs. The market data source must not be misrepresented as Bybit data.
+
+
+## Observed 30-day run (2026-12-09)
+
+The GitHub Actions run used 2,880 completed 15-minute Yahoo Finance crypto candles per symbol and completed successfully. Each symbol was simulated independently from a $1,000 starting balance. The assumed costs were 10 bps full spread, 6 bps taker fee per side, and 2 bps slippage per side.
+
+| Symbol proxy | Bars | Trades | Net P&L | Return | Win rate | Max drawdown | Profit factor |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BTC-USD (BTCUSDT label) | 2,880 | 39 | -$15.05 | -1.5047% | 28.21% | 2.0570% | 0.5514 |
+| ETH-USD (ETHUSDT label) | 2,880 | 37 | -$38.48 | -3.8482% | 16.22% | 3.8482% | 0.1340 |
+| SOL-USD (SOLUSDT label) | 2,880 | 35 | -$24.45 | -2.4454% | 22.86% | 2.5686% | 0.4072 |
+
+**Interpretation:** this sample did not demonstrate a positive edge after the modeled costs. All three independent simulations lost money, and each profit factor was below 1. Do not describe the strategy as profitable or ready for live use. A longer, pre-registered out-of-sample and walk-forward evaluation would be required before drawing broader conclusions.
+
+The initial Bybit request from the GitHub-hosted runner returned HTTP 403. Bybit's official API documentation states that US and Mainland China IP addresses are restricted; the run therefore used Yahoo's public USD-quoted crypto series rather than attempting to evade that restriction. This is a cross-venue proxy and must not be represented as Bybit-native execution data.
