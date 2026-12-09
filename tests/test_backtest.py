@@ -49,3 +49,16 @@ def test_backtest_rejects_bad_ohlc():
     candles[10]["high"] = candles[10]["low"] - 1
     with pytest.raises(ValueError, match="invalid high"):
         run_backtest(candles)
+
+
+
+def test_backtest_records_execution_cost_assumptions():
+    result = run_backtest(sample_candles(), spread_bps=12.0, fee_bps=6.0, slippage_bps=3.0)
+    assert result["spread_assumption_bps"] == 12.0
+    assert result["fee_assumption_bps_per_side"] == 6.0
+    assert result["slippage_assumption_bps_per_side"] == 3.0
+
+
+def test_backtest_rejects_negative_spread_assumption():
+    with pytest.raises(ValueError, match="Fees/slippage"):
+        run_backtest(sample_candles(), spread_bps=-1.0)
