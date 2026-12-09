@@ -1,6 +1,6 @@
 from math import isfinite
 
-from app.strategies.volume_liquidity import VolumeLiquidityStrategy
+from app.strategies.ema_vwap_profile import EmaVwapProfileStrategy
 
 
 def _validate_candles(candles):
@@ -100,8 +100,7 @@ def run_backtest(
 
     if not isinstance(allow_short, bool):
         raise TypeError("allow_short must be a boolean.")
-    from app.config import get_settings
-    strategy = VolumeLiquidityStrategy(**get_settings().strategy_parameters())
+    strategy = EmaVwapProfileStrategy()
     equity = float(initial_equity)
     peak = equity
     max_drawdown = 0.0
@@ -246,7 +245,7 @@ def run_backtest(
     return {
         "mode": "historical_paper_backtest",
         "paper_only": True,
-        "strategy": "volume_profile_liquidity_sweep",
+        "strategy": "ema20_vwap_volume_profile",
         "allow_short": allow_short,
         "bars": len(data),
         "initial_equity": round(initial_equity, 2),
