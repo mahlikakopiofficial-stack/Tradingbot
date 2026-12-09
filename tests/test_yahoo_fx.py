@@ -27,7 +27,7 @@ def test_four_hour_aggregation_requires_four_hourly_bars():
     assert bars[0]["open"] == 1.0
     assert bars[0]["high"] == 1.013
     assert bars[0]["low"] == 0.99
-    assert bars[0]["close"] == 1.008
+    assert bars[0]["close"] == pytest.approx(1.008)
     assert bars[0]["volume"] == 40.0
 
 
