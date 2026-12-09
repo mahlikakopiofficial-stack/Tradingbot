@@ -29,6 +29,18 @@ class Settings(BaseSettings):
     target_atr_multiple: float = 2.25
     trailing_atr_multiple: float = 1.2
 
+    # Primary completed-candle volume-profile/liquidity-sweep entry model.
+    vp_lookback: int = Field(default=100, ge=50, le=500)
+    vp_bins: int = Field(default=32, ge=8, le=200)
+    vp_value_area_fraction: float = Field(default=0.70, ge=0.5, le=0.9)
+    liquidity_swing_window: int = Field(default=3, ge=2, le=10)
+    liquidity_cluster_tolerance_pct: float = Field(default=0.0015, ge=0.0001, le=0.02)
+    entry_volume_multiple: float = Field(default=1.20, ge=1.0, le=5.0)
+    entry_zone_tolerance_pct: float = Field(default=0.003, ge=0.0001, le=0.02)
+    strategy_timeframe: str = "15"
+    strategy_history_limit: int = Field(default=200, ge=100, le=500)
+    candle_refresh_seconds: int = Field(default=60, ge=15, le=3600)
+
     max_spread_bps: float = 25
     taker_fee_bps: float = 6
     maker_fee_bps: float = 2
