@@ -131,6 +131,22 @@ class PaperBroker:
             )
         )
         if increases_exposure:
+            # Count each instrument once across open positions and unfilled
+            # resting limits. Adding to an existing instrument uses its slot;
+            # reducing or closing exposure never consumes a new slot.
+            active_keys = {
+                self.position_key(position.get("asset_class", "crypto"), position.get("symbol", ""))
+                for position in self.positions.values()
+                if abs(float(position.get("quantity", 0.0))) > 1e-12
+            }
+            active_keys.update(
+                self.position_key(order.get("asset_class", "crypto"), order.get("symbol", ""))
+                for order in self.pending_orders
+                if order.get("status") in ("open", "partially_filled")
+                and float(order.get("remaining_quantity", order.get("quantity", 0.0))) > 1e-12
+            )
+            if position_key not in active_keys and len(active_keys) >= self.cfg.max_positions:
+                raise ValueError("Maximum open paper positions reached.")
             portfolio_without_symbol = max(0.0, self.gross() - old_notional)
             approved, message = self.risk.check(
                 projected_notional,
