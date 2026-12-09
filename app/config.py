@@ -6,6 +6,9 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+SUPPORTED_MARKET_TIMEFRAMES = ("1", "5", "15", "30", "60", "240", "D", "W")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -13,15 +16,15 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1024, le=65535)
 
-    database_path: str = "data/mahlika.db"
+    # This is a new, isolated paper account. Do not point it at the legacy DB.
+    database_path: str = "data/mahlika-paper-1000.db"
     paper_only: bool = True
-    # Deliberately disabled until the user explicitly reviews configuration later.
     auto_trade_enabled: bool = False
 
-    initial_equity: float = Field(default=10000, gt=0)
+    initial_equity: float = Field(default=1000, gt=0)
     max_daily_loss: float = Field(default=0.02, gt=0, le=0.10)
     max_gross_exposure: float = Field(default=1.0, gt=0, le=1.0)
-    max_position_notional: float = Field(default=1000, gt=0)
+    max_position_notional: float = Field(default=250, gt=0)
 
     risk_per_trade: float = Field(default=0.0025, gt=0, le=0.02)
     max_portfolio_risk_fraction: float = Field(default=0.005, gt=0, le=0.02)
@@ -30,7 +33,6 @@ class Settings(BaseSettings):
     target_atr_multiple: float = Field(default=2.25, gt=0, le=50)
     trailing_atr_multiple: float = Field(default=1.2, gt=0, le=20)
 
-    # Primary completed-candle volume-profile/liquidity-sweep entry model.
     vp_lookback: int = Field(default=100, ge=50, le=500)
     vp_bins: int = Field(default=32, ge=8, le=200)
     vp_value_area_fraction: float = Field(default=0.70, ge=0.5, le=0.9)
@@ -39,8 +41,9 @@ class Settings(BaseSettings):
     entry_volume_multiple: float = Field(default=1.20, ge=1.0, le=5.0)
     entry_zone_tolerance_pct: float = Field(default=0.003, ge=0.0001, le=0.02)
     strategy_timeframe: str = "15"
+    market_timeframes: str = "1,5,15,30,60,240,D,W"
     strategy_history_limit: int = Field(default=200, ge=100, le=500)
-    candle_refresh_seconds: int = Field(default=60, ge=15, le=3600)
+    candle_refresh_seconds: int = Field(default=300, ge=30, le=3600)
 
     max_spread_bps: float = Field(default=25, gt=0, le=500)
     taker_fee_bps: float = Field(default=6, ge=0, le=500)
@@ -50,7 +53,7 @@ class Settings(BaseSettings):
     paper_fill_participation_rate: float = Field(default=0.10, gt=0, le=1)
 
     crypto_symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT"
-    fx_provider: str = "manual"
+    fx_provider: str = "public"
     fx_account_currency: str = "USD"
     fx_symbols: str = "EURUSD,GBPUSD,USDJPY,AUDUSD"
 
@@ -79,17 +82,33 @@ class Settings(BaseSettings):
     @classmethod
     def validate_fx_provider(cls, value):
         normalized = value.strip().lower()
-        if normalized not in {"manual", "mt5"}:
-            raise ValueError("FX_PROVIDER must be either 'manual' or 'mt5'.")
+        if normalized not in {"manual", "mt5", "public"}:
+            raise ValueError("FX_PROVIDER must be 'manual', 'mt5', or 'public'.")
         return normalized
 
     @field_validator("strategy_timeframe")
     @classmethod
     def validate_strategy_timeframe(cls, value):
-        allowed = {"1", "3", "5", "15", "30", "60", "120", "240", "360", "720", "D", "W", "M"}
-        if value not in allowed:
+        if value not in SUPPORTED_MARKET_TIMEFRAMES:
             raise ValueError("Unsupported Bybit strategy timeframe.")
         return value
+
+    @field_validator("market_timeframes")
+    @classmethod
+    def validate_market_timeframes(cls, value):
+        values = tuple(part.strip() for part in value.split(",") if part.strip())
+        if not values or len(values) != len(set(values)):
+            raise ValueError("MARKET_TIMEFRAMES must contain unique supported intervals.")
+        invalid = set(values) - set(SUPPORTED_MARKET_TIMEFRAMES)
+        if invalid:
+            raise ValueError(f"Unsupported market timeframes: {', '.join(sorted(invalid))}")
+        if "15" not in values:
+            raise ValueError("MARKET_TIMEFRAMES must include 15 for the primary strategy.")
+        return ",".join(values)
+
+    @property
+    def timeframe_list(self):
+        return [part.strip() for part in self.market_timeframes.split(",") if part.strip()]
 
     @property
     def db_path(self):
