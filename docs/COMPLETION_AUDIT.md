@@ -26,6 +26,15 @@ Updated: 2026-12-08
 - PAPER_ONLY=true and AUTO_TRADE_ENABLED=false are the safe defaults.
 - No exchange or broker credentials are required or supported for order execution.
 
+## Volume-profile strategy completion
+
+- The primary entry strategy now uses completed-candle volume profile: POC, 70% value area (VAH/VAL), HVNs and LVNs.
+- Liquidity zones are inferred from clustered confirmed swing highs/lows; entries require a sweep/reclaim or rejection, profile confluence, volume confirmation and spread acceptance.
+- Auto paper trading consumes refreshed closed-candle history, and historical backtests use the same strategy at each historical decision point.
+- Duplicate entries from the same signal candle are blocked.
+- Crypto Spot sell signals are exit-only; the simulator cannot open crypto short positions. FX short research remains available through the MT5 backtest path.
+- Volume profile is estimated by distributing candle volume across the candle's high-low range. Liquidity levels are proxies rather than observed exchange stop orders.
+
 ## Explicit model limitations
 
 - The limit fill model does not simulate queue priority, hidden liquidity, venue matching engines, or guaranteed fills.
