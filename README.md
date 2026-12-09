@@ -66,7 +66,7 @@ Bybit public Spot market data is used for BTCUSDT, ETHUSDT and SOLUSDT by defaul
 Supported intervals include 1, 3, 5, 15, 30, 60, 120, 240, 360, 720 minutes, D, W and M.
 
 ### Forex
-Forex quote and historical data default to a best-effort public Yahoo Finance chart adapter. It is unofficial, may be rate-limited or unavailable, and provides indicative last prices rather than guaranteed executable bid/ask quotes. FX volume can be absent or tick volume, not centralized traded volume. The adapter maps EURUSD, GBPUSD, USDJPY and AUDUSD. MetaTrader 5 remains an optional alternative read-only feed; install the optional dependency with:
+Forex quote and historical data default to a best-effort public Yahoo Finance chart adapter. It is unofficial, may be rate-limited or unavailable, and provides indicative last prices rather than guaranteed executable bid/ask quotes. FX volume can be absent or tick volume, not centralized traded volume. The current Yahoo quote path does not supply a verified bid/ask, so FX is monitor/history/backtest-only and FX paper orders are blocked until a quote source with bid/ask is added. The adapter maps EURUSD, GBPUSD, USDJPY and AUDUSD. MetaTrader 5 remains an optional alternative read-only feed; install the optional dependency with:
 
 `pip install -e ".[mt5]"`
 
