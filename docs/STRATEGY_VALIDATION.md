@@ -1,0 +1,50 @@
+# Historical strategy validation
+
+## Scope
+
+The historical runner uses public Bybit Spot OHLCV candles only. It is read-only and runs the existing strategy through the paper backtest engine. It does not connect to private endpoints or submit orders.
+
+The default run is 30 calendar days of 15-minute BTCUSDT, ETHUSDT and SOLUSDT candles (2,880 completed candles per symbol). It refuses to emit a report if the candle count, first/last timestamp, or 15-minute continuity check fails.
+
+## Cost model
+
+The simulator includes:
+- configured taker fee on entry and exit;
+- configured market slippage on entry and exit;
+- an explicit full-spread assumption (default 10 bps), charged as half-spread on each side;
+- risk sizing adjusted for estimated round-trip fees, spread and slippage;
+- mark-to-market equity that includes estimated exit-side costs.
+
+The spread is an assumption, not measured historical spread. Bybit public OHLCV does not contain historical bid/ask quotes or order-book depth. A positive result under this model is not proof of executable profitability.
+
+## Strategy limitations
+
+The current Volume Profile + Liquidity Sweep strategy uses:
+- an approximate volume profile that distributes each candle's volume evenly across its high-low range;
+- repeated swing highs/lows as proxies for liquidity pools;
+- candle-volume confirmation.
+
+These are OHLCV-derived proxies, not exchange-native volume-at-price or actual resting stop/order data. The backtest uses next-bar-open entries and a conservative stop-first rule if a candle touches both stop and target. It does not model historical order-book depth, queue position, market impact, partial fills, outages, funding, or latency.
+
+The trailing stop is not advanced using the pre-entry signal candle before the first post-entry bar has completed.
+
+## What counts as evidence of an edge
+
+A 30-day report is a smoke test of wiring and historical behavior, not proof of a durable edge. A strategy should not be described as having an edge unless it also passes:
+1. a longer history covering different volatility and trend regimes;
+2. chronological train/validation/test splits, with parameters frozen before the final holdout;
+3. walk-forward evaluation without tuning on the holdout;
+4. sensitivity checks for higher spread, fees and slippage;
+5. enough closed trades to make the statistics meaningful;
+6. positive out-of-sample expectancy after all modeled costs, with drawdown and losing streaks within predefined limits;
+7. comparison against simple baselines and a no-trade benchmark.
+
+Do not tune parameters against the same period used to claim performance. Do not interpret a single positive period as a recommendation or prediction.
+
+## Run locally
+
+```powershell
+python scripts/backtest_30d.py --days 30 --symbols BTCUSDT,ETHUSDT,SOLUSDT --spread-bps 10
+```
+
+The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs.
