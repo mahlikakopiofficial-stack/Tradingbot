@@ -19,6 +19,10 @@ This is a simplified quote/depth model. It does not model queue priority, hidden
 ## Portfolio sizing and risk
 The automatic research loop batches fresh market snapshots, calculates eligible signals, allocates one portfolio risk budget, and derives simulated quantity from the ATR stop distance. Per-symbol notional, gross exposure and daily-loss controls remain separate hard limits. This simplified model is not a risk guarantee.
 
+## Volume-profile and liquidity strategy runtime
+
+The paper automation refreshes completed Bybit OHLCV history on a configurable interval (default 60 seconds) and evaluates it against fresh public quotes. FX uses completed MT5 M15 rates when that optional provider is configured. A missing candle history blocks new strategy entries; open positions continue to be managed by valid quote-based stop/target checks. Signals are not evaluated from the still-forming candle.
+
 ## Market data
 Crypto data comes from public Bybit Spot market endpoints only. No private endpoints or order credentials are used. FX defaults to `FX_PROVIDER=manual`; no FX quotes are invented. For a USD account, USD-quoted pairs use a 1:1 quote conversion and USD-base pairs such as USDJPY use the reciprocal live pair price. Cross pairs without a direct/inverse conversion source are blocked from paper orders. The conversion is a simplified spot approximation and must be validated against broker/account conventions. MT5 can be evaluated later with the optional dependency on a Windows machine and verified broker symbol mapping. The adapter only reads market data.
 

@@ -63,14 +63,22 @@ def test_auto_trader_sizes_fx_in_account_currency(monkeypatch, tmp_path):
     broker = FakeBroker()
     trader = AutoTrader(broker)
     trader.enabled = True
-    trader.strategy.evaluate = lambda prices, spread_bps=None: {
-        "ready": True, "action": "buy", "score": 0.9,
-        "indicators": {"atr14_proxy": 1.0},
+    trader.strategy.evaluate = lambda candles, spread_bps=None, allow_short=False: {
+        "ready": True, "action": "buy", "entry_allowed": True, "score": 0.9,
+        "indicators": {"atr14": 1.0, "current_candle_timestamp": candles[-1]["timestamp"]},
     }
     snapshot = MarketSnapshot(
         symbol="USDJPY", asset_class="forex", bid=149.99, ask=150.01,
         last=150.0, timestamp=datetime.now(UTC), quote_to_account=1 / 150
     )
-    result = trader.process(snapshot)
+    candles = []
+    for index in range(60):
+        price = 1.08 + index * 0.0001
+        candles.append({
+            "timestamp": f"2026-12-08T{index // 4:02d}:{(index % 4) * 15:02d}:00Z",
+            "open": price - 0.00005, "high": price + 0.0001,
+            "low": price - 0.0001, "close": price, "volume": 100 + index,
+        })
+    result = trader.process(snapshot, candles)
     assert result["action"] == "entry"
     assert broker.calls[0][0].quantity > 100

@@ -1,6 +1,6 @@
 from math import isfinite
 
-from app.strategies.ensemble import EnsembleStrategy
+from app.strategies.volume_liquidity import VolumeLiquidityStrategy
 
 
 def _validate_candles(candles):
@@ -67,8 +67,13 @@ def run_backtest(
     stop_atr_multiple=1.5,
     target_atr_multiple=2.25,
     trailing_atr_multiple=1.2,
+    allow_short=False,
 ):
-    """Conservative single-symbol OHLCV paper backtest with next-bar execution."""
+    """Conservative OHLCV simulation using volume profile and liquidity sweeps.
+
+    Shorts default off and should only be enabled for suitable FX research.
+    The Bybit Spot simulator is long-only.
+    """
     data = _validate_candles(candles)
     parameters = {
         "initial_equity": initial_equity,
@@ -91,7 +96,10 @@ def run_backtest(
     ) <= 0:
         raise ValueError("Fees/slippage cannot be negative and ATR multiples must be positive.")
 
-    strategy = EnsembleStrategy()
+    if not isinstance(allow_short, bool):
+        raise TypeError("allow_short must be a boolean.")
+    from app.config import get_settings
+    strategy = VolumeLiquidityStrategy(**get_settings().strategy_parameters())
     equity = float(initial_equity)
     peak = equity
     max_drawdown = 0.0
@@ -128,10 +136,13 @@ def run_backtest(
     for index, candle in enumerate(data[:-1]):
         closes.append(candle["close"])
         next_candle = data[index + 1]
-        signal = strategy.evaluate(closes, spread_bps=0.0)
+        signal = strategy.evaluate(
+            data[:index + 1], spread_bps=0.0, allow_short=allow_short
+        )
         atr = _true_atr(data, index)
 
-        if position is None and signal["ready"] and signal["action"] in ("buy", "sell") and atr:
+        can_enter = signal["action"] == "buy" or (allow_short and signal["action"] == "sell")
+        if position is None and signal["ready"] and can_enter and atr:
             direction = 1 if signal["action"] == "buy" else -1
             distance = atr * stop_atr_multiple
             if distance > 0:
@@ -219,6 +230,8 @@ def run_backtest(
     return {
         "mode": "historical_paper_backtest",
         "paper_only": True,
+        "strategy": "volume_profile_liquidity_sweep",
+        "allow_short": allow_short,
         "bars": len(data),
         "initial_equity": round(initial_equity, 2),
         "final_equity": round(equity, 2),

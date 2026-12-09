@@ -1,63 +1,36 @@
 from app.models import Signal
-from app.strategies.ensemble import EnsembleStrategy
-from app.strategies.indicators import imbalance, trade_pressure
+from app.strategies.volume_liquidity import VolumeLiquidityStrategy
 
 
 class StrategyEngine:
-    def __init__(self):
-        self.ensemble = EnsembleStrategy()
+    """Build dashboard signals from the same completed-candle strategy as automation."""
 
-    def evaluate(self, snapshot, prices=None):
-        depth_imbalance = (
-            imbalance(snapshot.bid_depth, snapshot.ask_depth)
-            if snapshot.depth_available
-            else None
+    def __init__(self):
+        from app.config import get_settings
+        self.cfg = get_settings()
+        self.strategy = VolumeLiquidityStrategy(**self.cfg.strategy_parameters())
+
+    def evaluate(self, snapshot, candles=None):
+        result = self.strategy.evaluate(
+            candles or [],
+            spread_bps=snapshot.spread_bps,
+            allow_short=snapshot.asset_class == "forex",
         )
-        flow_pressure = trade_pressure(
-            snapshot.trade_buy_volume, snapshot.trade_sell_volume
-        )
-        mid, spread, volume_weighted_price = (
-            snapshot.mid,
-            snapshot.spread_bps,
-            snapshot.vwap,
-        )
-        vwap_edge = (
-            max(-1, min(1, (mid - volume_weighted_price) / volume_weighted_price * 100))
-            if mid and volume_weighted_price
-            else None
-        )
-        components = [
-            value
-            for value in (depth_imbalance, flow_pressure, vwap_edge)
-            if value is not None
-        ]
-        score = sum(components) / len(components) if components else 0
+        spread = snapshot.spread_bps
         regime = (
-            "unknown"
-            if spread is None
-            else "wide-spread"
-            if spread > 20
+            "unknown" if spread is None
+            else "wide-spread" if spread > self.cfg.max_spread_bps
             else "normal-spread"
         )
-        half_spread = max(spread / 2, 1) / 10000 if mid and spread is not None else None
-        trend_signal = self.ensemble.evaluate(prices or [], spread)
-
+        mid = snapshot.mid
+        half_spread = spread / 20000 if spread is not None else None
         return Signal(
             symbol=snapshot.symbol,
             asset_class=snapshot.asset_class,
-            score=max(-1, min(1, score)),
+            score=result.get("score", 0.0),
             regime=regime,
-            components={
-                "depth_imbalance": depth_imbalance,
-                "trade_pressure": flow_pressure,
-                "vwap_edge": vwap_edge,
-                "spread_bps": spread,
-                "auto_strategy": trend_signal,
-            },
-            quote_bid=mid * (1 - half_spread) if half_spread else None,
-            quote_ask=mid * (1 + half_spread) if half_spread else None,
-            rationale=[
-                "Research signal only",
-                "Automatic strategy requires warm-up and risk approval",
-            ],
+            components={"volume_liquidity_strategy": result},
+            quote_bid=mid * (1 - half_spread) if mid and half_spread is not None else None,
+            quote_ask=mid * (1 + half_spread) if mid and half_spread is not None else None,
+            rationale=result.get("rationale", [result.get("reason", "No signal")]),
         )

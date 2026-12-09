@@ -23,6 +23,14 @@ pytest -q
 - Position close behaviour while risk lockout is active.
 - Stale data, per-position notional and explicit risk lockout checks.
 
+## New strategy regression coverage
+
+- Volume profile POC, value area and node generation.
+- Repeated swing high/low liquidity clustering.
+- Completed-candle-only signal context and warm-up.
+- Default short-entry restrictions for crypto Spot.
+- Shared strategy implementation between automatic paper entries and historical OHLCV backtests.
+
 ## Still requiring deeper validation
 
 - Multi-symbol concurrency and reconnect behaviour under prolonged outages.

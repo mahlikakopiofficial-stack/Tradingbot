@@ -32,7 +32,7 @@ async def automation_loop():
             for snapshot in snapshots:
                 broker.mark(snapshot)
                 broker.process_pending(snapshot)
-            auto.process_batch(snapshots)
+            auto.process_batch(snapshots, market.candle_history)
         except Exception as exc:  # noqa: BLE001 - keep monitoring loop alive after transient faults
             auto.event("loop_error", "system", str(exc))
             try:
@@ -94,7 +94,7 @@ async def markets():
 @app.get("/api/signals")
 async def signals():
     return [engine.evaluate(
-        snapshot, list(auto.history.get(f"{snapshot.asset_class}:{snapshot.symbol}", []))
+        snapshot, market.candle_history.get(f"{snapshot.asset_class}:{snapshot.symbol}", [])
     ).model_dump(mode="json") for snapshot in market.latest.values()]
 
 
@@ -104,7 +104,12 @@ async def automation():
         "enabled": auto.enabled, "paper_only": True, "events": auto.events,
         "positions": list(broker.positions.values()),
         "pending_orders": broker.pending_orders,
-        "strategy": "EMA 9/21 + RSI 14 + MACD + Bollinger; sampled-quote ATR exits",
+        "strategy": "Volume profile POC/VAH/VAL/HVN/LVN + liquidity sweep/reclaim/rejection + volume confirmation",
+        "strategy_parameters": cfg.strategy_parameters(),
+        "strategy_timeframe": cfg.strategy_timeframe,
+        "completed_candle_history": {
+            key: len(value) for key, value in market.candle_history.items()
+        },
         "persistence": "SQLite runtime state",
         "startup_default": "disabled until configuration review",
     }
@@ -115,8 +120,13 @@ async def portfolio_allocation():
     candidates = []
     for snapshot in market.latest.values():
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
-        signal = auto.strategy.evaluate(list(auto.history.get(key, [])),
-                                        spread_bps=snapshot.spread_bps)
+        signal = auto.strategy.evaluate(
+            market.candle_history.get(key, []),
+            spread_bps=snapshot.spread_bps,
+            allow_short=snapshot.asset_class == "forex",
+        )
+        if not signal.get("ready") or not signal.get("entry_allowed", False):
+            continue
         candidates.append({
             "symbol": snapshot.symbol, "asset_class": snapshot.asset_class,
             "action": signal["action"], "score": signal["score"],
@@ -153,18 +163,30 @@ async def risk_status():
 @app.get("/api/readiness")
 async def readiness():
     stale = market.stale_keys()
+    expected_candle_keys = [
+        f"crypto:{symbol}" for symbol in cfg.symbols("crypto")
+    ]
+    if cfg.fx_provider.lower() == "mt5":
+        expected_candle_keys += [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
+    missing_candles = [
+        key for key in expected_candle_keys
+        if len(market.candle_history.get(key, [])) < 50
+    ]
     return {
-        "ready_to_configure": not stale and bool(market.latest),
+        "ready_to_configure": not stale and bool(market.latest) and not missing_candles,
         "runtime_configured": False,
         "paper_only": True,
         "automation_default": "disabled",
         "feeds_seen": len(market.latest),
+        "candle_histories_seen": len(market.candle_history),
+        "missing_candle_history": missing_candles,
         "stale_feeds": stale,
         "feed_errors": market.errors,
         "external_checks_required": [
             "Windows MetaTrader 5 read-only smoke test when FX provider is selected",
             "SQLite backup and restore drill on the target machine",
             "Long-duration reconnect and browser end-to-end test",
+            "Volume profile and liquidity sweep behavior review against target-market completed candles",
         ],
     }
 
@@ -204,19 +226,23 @@ async def paper_order(request: PaperOrderRequest):
         raise HTTPException(400, str(exc)) from exc
 
 
-def _run_backtest(candles):
+def _run_backtest(candles, allow_short=False):
     return run_backtest(
         candles, initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
         max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
         slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
         target_atr_multiple=cfg.target_atr_multiple,
         trailing_atr_multiple=cfg.trailing_atr_multiple,
+        allow_short=allow_short,
     )
 
 
 @app.post("/api/backtest/walk-forward")
 async def backtest_walk_forward(payload: dict):
     try:
+        allow_short = payload.get("allow_short", False)
+        if not isinstance(allow_short, bool):
+            raise TypeError("allow_short must be a boolean.")
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
@@ -226,6 +252,7 @@ async def backtest_walk_forward(payload: dict):
             slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
             target_atr_multiple=cfg.target_atr_multiple,
             trailing_atr_multiple=cfg.trailing_atr_multiple,
+            allow_short=allow_short,
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -234,7 +261,10 @@ async def backtest_walk_forward(payload: dict):
 @app.post("/api/backtest")
 async def backtest(payload: dict):
     try:
-        return _run_backtest(payload.get("candles"))
+        allow_short = payload.get("allow_short", False)
+        if not isinstance(allow_short, bool):
+            raise TypeError("allow_short must be a boolean.")
+        return _run_backtest(payload.get("candles"), allow_short=allow_short)
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -257,7 +287,7 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
 async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
     try:
         candles = await market.fx.candles(symbol.upper(), timeframe, limit)
-        result = _run_backtest(candles)
+        result = _run_backtest(candles, allow_short=True)
         result.update({"source": "MetaTrader 5 read-only historical rates",
                        "symbol": symbol.upper(), "timeframe": timeframe.upper()})
         return result
