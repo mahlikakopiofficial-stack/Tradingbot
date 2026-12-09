@@ -1,6 +1,6 @@
 from math import isfinite
 
-from app.strategies.ema_vwap_profile import EmaVwapProfileStrategy
+from app.strategies.ema50_vwap import Ema50VwapStrategy
 
 
 def _validate_candles(candles):
@@ -70,7 +70,7 @@ def run_backtest(
     trailing_atr_multiple=1.2,
     allow_short=False,
 ):
-    """Conservative OHLCV simulation using volume profile and liquidity sweeps.
+    """Conservative OHLCV simulation using EMA50 crossover confirmed by VWAP.
 
     Shorts default off and should only be enabled for suitable FX research.
     The Bybit Spot simulator is long-only.
@@ -100,7 +100,7 @@ def run_backtest(
 
     if not isinstance(allow_short, bool):
         raise TypeError("allow_short must be a boolean.")
-    strategy = EmaVwapProfileStrategy()
+    strategy = Ema50VwapStrategy()
     equity = float(initial_equity)
     peak = equity
     max_drawdown = 0.0
