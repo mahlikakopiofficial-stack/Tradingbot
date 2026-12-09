@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app.backtest import run_backtest
+from app.backtest import SUPPORTED_STRATEGIES, run_backtest
 from app.config import get_settings
 from app.market.yahoo_crypto import YahooCryptoPublic
 
@@ -51,7 +51,7 @@ def _validate_window(symbol, candles, start, end, expected, step_seconds=300):
     return timestamps, gaps
 
 
-async def _run(days, symbols, spread_bps):
+async def _run(days, symbols, spread_bps, strategy_name="three_swing_structure_breakout"):
     if not 1 <= days <= 60:
         raise ValueError("days must be between 1 and 60 for Yahoo Finance 5m history.")
     if not symbols or any(not isinstance(s, str) or not s.strip() for s in symbols):
@@ -59,6 +59,8 @@ async def _run(days, symbols, spread_bps):
     symbols = list(dict.fromkeys(symbol.strip().upper() for symbol in symbols))
     if not 0 <= spread_bps <= 500:
         raise ValueError("spread_bps must be between 0 and 500.")
+    if strategy_name not in SUPPORTED_STRATEGIES:
+        raise ValueError(f"Unsupported strategy_name: {strategy_name}")
     settings = get_settings()
     adapter = YahooCryptoPublic()
     start, end = _range(days)
@@ -76,6 +78,7 @@ async def _run(days, symbols, spread_bps):
             spread_bps=spread_bps, stop_atr_multiple=settings.stop_atr_multiple,
             target_atr_multiple=settings.target_atr_multiple,
             trailing_atr_multiple=settings.trailing_atr_multiple, allow_short=False,
+            strategy_name=strategy_name,
         )
         report.update({
             "symbol": symbol, "timeframe": "5m", "requested_days": days,
@@ -87,23 +90,26 @@ async def _run(days, symbols, spread_bps):
         results[symbol] = report
     return {
         "generated_at": datetime.now(UTC).isoformat(), "paper_only": True,
-        "strategy": "three_swing_structure_breakout", "timeframe": "5m",
+        "strategy": strategy_name, "timeframe": "5m",
         "days": days, "initial_equity_per_symbol_usd": settings.initial_equity,
         "symbols": results,
         "note": (
             "Independent per-symbol paper simulations; not a combined portfolio. "
             "Yahoo USD-quoted prices are a cross-venue proxy, not Bybit execution prices. "
             "Spread, fees and slippage are assumptions. Historical simulation does not "
-            "predict future performance or prove a durable edge."
+            "predict future performance or prove a durable edge. RSI and volume filters "
+            "are candle-derived and do not represent centralized trade flow."
         ),
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Paper-only 5m structure breakout backtest.")
+    parser = argparse.ArgumentParser(description="Paper-only 5m historical strategy backtest.")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
     parser.add_argument("--spread-bps", type=float, default=10.0)
+    parser.add_argument("--strategy", choices=sorted(SUPPORTED_STRATEGIES),
+                        default="three_swing_structure_breakout")
     parser.add_argument("--output", default="reports/backtest-30d.json")
     args = parser.parse_args()
     if not 1 <= args.days <= 60:
@@ -113,15 +119,17 @@ def main():
         parser.error("At least one symbol is required.")
     if args.spread_bps < 0 or args.spread_bps > 500:
         parser.error("--spread-bps must be between 0 and 500")
-    report = asyncio.run(_run(args.days, symbols, args.spread_bps))
+    report = asyncio.run(_run(args.days, symbols, args.spread_bps, args.strategy))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
     for symbol, result in report["symbols"].items():
         print(
-            f"{symbol}: bars={result['bars']} trades={result['trade_count']} "
-            f"net_pnl={result['net_pnl']:.2f} USD return={result['total_return_pct']:.4f}% "
-            f"win_rate={result['win_rate_pct']:.2f}% max_drawdown={result['max_drawdown_pct']:.4f}% "
+            f"{symbol}: strategy={args.strategy} bars={result['bars']} "
+            f"trades={result['trade_count']} net_pnl={result['net_pnl']:.2f} USD "
+            f"return={result['total_return_pct']:.4f}% "
+            f"win_rate={result['win_rate_pct']:.2f}% "
+            f"max_drawdown={result['max_drawdown_pct']:.4f}% "
             f"profit_factor={result['profit_factor']}"
         )
     print(f"Saved report: {output.resolve()}")
