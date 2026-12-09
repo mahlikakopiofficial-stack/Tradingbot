@@ -231,7 +231,10 @@ class VolumeLiquidityStrategy:
             and short_profile and volume_confirmed and not spread_blocked
         )
 
-        action = "buy" if long_setup else "sell" if short_setup and allow_short else "hold"
+        # "sell" is also an exit signal for an existing crypto Spot long;
+        # allow_short controls whether a new short entry may be opened.
+        action = "buy" if long_setup else "sell" if short_setup else "hold"
+        entry_allowed = action == "buy" or (action == "sell" and allow_short)
         score = 0.0
         if long_setup or short_setup:
             score = min(1.0, 0.70 + min(0.20, max(0.0, volume_ratio - self.volume_multiple) * 0.10))
@@ -247,6 +250,7 @@ class VolumeLiquidityStrategy:
         return {
             "ready": True,
             "action": action,
+            "entry_allowed": entry_allowed,
             "score": round(score, 4),
             "reason": reason,
             "indicators": {
