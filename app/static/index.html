@@ -49,6 +49,16 @@
       <button id="run-bybit" type="button">Fetch Bybit &amp; backtest</button>
     </div>
     <div class="backtest-controls">
+      <input id="public-fx-symbol" value="EURUSD" aria-label="Public FX symbol">
+      <select id="public-fx-interval">
+        <option value="1">1 minute</option><option value="5">5 minutes</option>
+        <option value="15" selected>15 minutes</option><option value="30">30 minutes</option>
+        <option value="60">1 hour</option><option value="240">4 hours</option>
+        <option value="D">1 day</option><option value="W">1 week</option>
+      </select>
+      <button id="run-public-fx" type="button">Fetch public FX &amp; backtest</button>
+    </div>
+    <div class="backtest-controls">
       <input id="mt5-symbol" value="EURUSD" aria-label="MT5 FX symbol">
       <select id="mt5-timeframe">
         <option>M1</option><option>M5</option><option selected>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option>
