@@ -18,7 +18,7 @@ class YahooCryptoPublic:
         "SOLUSDT": "SOL-USD",
     }
     INTERVALS: ClassVar[dict[str, str]] = {"1": "1m", "5": "5m", "15": "15m", "30": "30m",
-                 "60": "60m", "240": "60m", "D": "1d", "W": "1wk"}
+                 "60": "60m", "D": "1d", "W": "1wk"}
 
     async def candles_range(self, symbol, interval="15", start=None, end=None):
         if interval not in self.INTERVALS:
@@ -35,7 +35,7 @@ class YahooCryptoPublic:
         duration = {
             "1": timedelta(minutes=1), "5": timedelta(minutes=5),
             "15": timedelta(minutes=15), "30": timedelta(minutes=30),
-            "60": timedelta(hours=1), "240": timedelta(hours=4),
+            "60": timedelta(hours=1),
             "D": timedelta(days=1), "W": timedelta(days=7),
         }[interval]
         period1 = int(start.timestamp())
