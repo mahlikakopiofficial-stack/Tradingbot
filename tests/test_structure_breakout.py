@@ -41,3 +41,49 @@ def test_pivot_is_only_confirmed_after_right_side_bars_exist():
     pivots, _ = _confirmed_pivots(rows, left=2, right=2)
     assert (2, 5) in pivots
     assert all(index <= len(rows) - 3 for index, _ in pivots)
+
+
+def test_three_confirmed_higher_highs_and_lows_breakout_generates_long_signal():
+    rows = []
+    for index in range(240):
+        price = 100.0 + index * 0.01
+        rows.append({
+            "timestamp": f"2026-01-{1 + index // 24:02d}T{index % 24:02d}:00:00Z",
+            "open": price, "high": price + 0.2, "low": price - 0.2,
+            "close": price, "volume": 100.0,
+        })
+
+    for index, increment in ((215, 1.0), (221, 2.0), (227, 3.0)):
+        price = 100.0 + index * 0.01
+        rows[index]["high"] = price + increment
+    for index, decrement in ((218, 1.0), (224, 0.5), (230, 0.1)):
+        price = 100.0 + index * 0.01
+        rows[index]["low"] = price - decrement
+        for neighbor in (index - 2, index - 1, index + 1, index + 2):
+            neighbor_price = 100.0 + neighbor * 0.01
+            rows[neighbor]["low"] = max(rows[neighbor]["low"], neighbor_price + 0.15)
+
+    rows[-2]["close"] = 102.0
+    rows[-2]["high"] = max(rows[-2]["high"], 102.1)
+    rows[-1]["open"] = 105.8
+    rows[-1]["close"] = 106.0
+    rows[-1]["high"] = 106.2
+    rows[-1]["low"] = 105.7
+    rows[-1]["volume"] = 200.0
+
+    result = StructureBreakoutStrategy().evaluate(rows)
+
+    assert result["action"] == "buy"
+    assert result["entry_allowed"] is True
+    assert result["indicators"]["bullish_structure"] is True
+
+
+def test_invalid_ohlcv_is_rejected():
+    rows = make_rows(240)
+    rows[-1]["high"] = rows[-1]["low"] - 1
+    try:
+        StructureBreakoutStrategy().evaluate(rows)
+    except ValueError as exc:
+        assert "invalid OHLCV" in str(exc)
+    else:
+        raise AssertionError("Invalid OHLCV must be rejected.")
