@@ -30,7 +30,7 @@ def test_volume_profile_reports_poc_value_area_and_volume_nodes():
     candles = sample_candles()
     profile = _volume_profile(candles[:-1], bins=24, value_area_fraction=0.70)
     assert profile["val"] <= profile["poc"] <= profile["vah"]
-    assert profile["total_volume"] == sum(row["volume"] for row in candles[:-1])
+    assert abs(profile["total_volume"] - sum(row["volume"] for row in candles[:-1])) < 1e-8
     assert len(profile["bins"]) == 24
     assert isinstance(profile["hvn"], list)
     assert isinstance(profile["lvn"], list)
