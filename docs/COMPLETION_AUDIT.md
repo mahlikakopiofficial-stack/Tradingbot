@@ -82,4 +82,17 @@ This repository is a local educational paper simulator, not a live trading syste
 
 ## Still requires the user's target Windows PC
 
-Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect the dashboard in a browser using `scripts/start_windows.ps1`. MT5 terminal login, broker-specific symbol mapping, multi-hour reconnect soak and visual browser review cannot be certified by hosted CI. The project must remain paper-only; no live exchange order pathway is implemented.
+Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect the dashboard in a browser using `scripts/start_windows.ps1`. Public FX feed availability/freshness, Yahoo rate limits, multi-hour reconnect soak and visual browser review cannot be certified by hosted CI. MT5 terminal checks apply only if that optional provider is selected. The project must remain paper-only; no live exchange order pathway is implemented.
+
+## Fresh $1,000 paper profile and public FX / timeframe implementation
+
+- The new profile uses `data/mahlika-paper-1000.db`, separate from the legacy `data/mahlika.db` file.
+- The paper broker seeds its starting balance and first equity record only when the selected database has no paper-broker state; subsequent restarts load persisted state.
+- Defaults are $1,000 initial paper equity, public FX data, both asset classes, 15m primary strategy interval and configured 1m/5m/15m/30m/1h/4h/1d/1w histories.
+- Bybit crypto history is collected for each configured interval. Public FX uses an unofficial Yahoo Finance chart adapter with explicit symbol mapping; quote is indicative last-price data, not a guaranteed executable bid/ask.
+- Yahoo FX volume can be absent or tick volume and is not centralized traded volume. Four-hour FX candles are aggregated from hourly bars. External availability, rate limits and freshness require target-machine verification.
+- The 15m series remains the primary strategy input. Other timeframes are collected and exposed through `/api/timeframes`; multi-timeframe confirmation logic is a later research stage, not claimed as implemented.
+- Windows setup enforces the isolated DB path, $1,000 profile, public FX provider and selected timeframe list while keeping automatic entries disabled.
+
+
+- The current public Yahoo FX adapter supplies indicative last-price quotes without a verifiable bid/ask. FX is therefore monitor/history/backtest-only in this profile: dashboard signals are marked entry-ineligible and the paper broker rejects FX orders until a read-only source with real bid/ask quotes is configured.

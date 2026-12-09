@@ -55,7 +55,10 @@ function Set-LocalEnvValue([string]$Key, [string]$Value) {
 Set-LocalEnvValue "HOST" "127.0.0.1"
 Set-LocalEnvValue "PAPER_ONLY" "true"
 Set-LocalEnvValue "AUTO_TRADE_ENABLED" "false"
-Set-LocalEnvValue "FX_PROVIDER" "manual"
+Set-LocalEnvValue "FX_PROVIDER" "public"
+Set-LocalEnvValue "INITIAL_EQUITY" "1000"
+Set-LocalEnvValue "DATABASE_PATH" "data/mahlika-paper-1000.db"
+Set-LocalEnvValue "MARKET_TIMEFRAMES" "1,5,15,30,60,240,D,W"
 [System.IO.File]::WriteAllLines(".env", $envLines, [System.Text.UTF8Encoding]::new($false))
 
 & $python -m pip install --upgrade pip
@@ -75,6 +78,6 @@ if ($LASTEXITCODE -ne 0) { throw "SQLite backup/restore verification failed." }
 
 Write-Host ""
 Write-Host "Local setup and automated checks passed."
-Write-Host "Safe configuration: HOST=127.0.0.1, PAPER_ONLY=true, AUTO_TRADE_ENABLED=false, FX_PROVIDER=manual."
+Write-Host "Safe configuration: HOST=127.0.0.1, PAPER_ONLY=true, AUTO_TRADE_ENABLED=false, INITIAL_EQUITY=1000, FX_PROVIDER=public."
 Write-Host "Start the dashboard with: .\scripts\start_windows.ps1"
 Write-Host "Do not expose this local dashboard to the internet or enter exchange trading keys."

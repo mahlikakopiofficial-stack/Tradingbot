@@ -64,6 +64,8 @@ class AutoTrader:
             return {"paper_only": True, "allocations": [], "total_risk_budget": 0.0}
         candidates = []
         for snapshot in snapshots:
+            if snapshot.asset_class == "forex" and snapshot.spread_bps is None:
+                continue
             key = f"{snapshot.asset_class}:{snapshot.symbol}"
             if self.broker.position_key(snapshot.asset_class, snapshot.symbol) in active_keys:
                 continue
@@ -122,6 +124,8 @@ class AutoTrader:
     def _process_snapshot(self, snapshot, allocation, candles):
         if not self.enabled:
             return None
+        if snapshot.asset_class == "forex" and snapshot.spread_bps is None:
+            return {"action": "hold", "reason": "FX paper entry blocked: verified bid/ask is unavailable"}
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
         signal = self.strategy.evaluate(
             candles, spread_bps=snapshot.spread_bps,
@@ -162,7 +166,7 @@ class AutoTrader:
 
         if self.broker.position_key(snapshot.asset_class, snapshot.symbol) in self._active_instrument_keys():
             return {"action": "hold", "reason": "An open or pending paper order already occupies this instrument slot"}
-        if not signal["ready"] or signal["action"] not in ("buy", "sell"):
+        if not signal["ready"] or not signal.get("entry_allowed", False) or signal["action"] not in ("buy", "sell"):
             return {"action": "hold", "signal": signal}
         # For crypto Spot, "sell" is exit-only and cannot create a short.
         if snapshot.asset_class == "crypto" and signal["action"] == "sell":

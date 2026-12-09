@@ -54,7 +54,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open `http://127.0.0.1:8000`. The API schema is available at `http://127.0.0.1:8000/docs`.
 
-The app binds to `127.0.0.1` by default, so it is local to the machine. The SQLite database is created at `data/mahlika.db`.
+The app binds to `127.0.0.1` by default, so it is local to the machine. The isolated SQLite database is created at `data/mahlika-paper-1000.db`, separate from the legacy database. Its initial $1,000 paper balance is seeded once; subsequent restarts load the persisted balance.
 
 ## Data sources
 
@@ -66,7 +66,7 @@ Bybit public Spot market data is used for BTCUSDT, ETHUSDT and SOLUSDT by defaul
 Supported intervals include 1, 3, 5, 15, 30, 60, 120, 240, 360, 720 minutes, D, W and M.
 
 ### Forex
-Forex quote and historical data are optional and read-only through the locally installed MetaTrader 5 terminal. Install the optional dependency with:
+Forex quote and historical data default to a best-effort public Yahoo Finance chart adapter. It is unofficial, may be rate-limited or unavailable, and provides indicative last prices rather than guaranteed executable bid/ask quotes. FX volume can be absent or tick volume, not centralized traded volume. The current Yahoo quote path does not supply a verified bid/ask, so FX is monitor/history/backtest-only and FX paper orders are blocked until a quote source with bid/ask is added. The adapter maps EURUSD, GBPUSD, USDJPY and AUDUSD. MetaTrader 5 remains an optional alternative read-only feed; install the optional dependency with:
 
 `pip install -e ".[mt5]"`
 
@@ -80,7 +80,7 @@ Supported timeframes: M1, M5, M15, M30, H1, H4 and D1. A broker may use differen
 
 The dashboard and historical backtester use the same completed-candle volume-profile/liquidity-sweep strategy. Default crypto history is 100 completed 15-minute candles. The strategy builds POC, VAH, VAL, high-volume nodes and low-volume nodes, then identifies repeated swing-high and swing-low liquidity pools. An entry candidate requires a sweep and reclaim/rejection at a relevant profile area, above-average candle volume and an acceptable spread.
 
-The live loop refreshes completed-candle history periodically and evaluates it against fresh public quotes. Paper entries execute from the next fresh quote after the signal candle, and the same completed signal candle cannot repeatedly trigger entries. Stops, targets and trailing stops use completed-candle true-range ATR. The OHLCV backtester calls the same strategy using only information available at each historical decision point and models entry no earlier than the next bar.
+The market service collects completed-candle histories for 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w. The 15m series remains the primary strategy input; other timeframes are exposed for analysis and are not yet mandatory entry confirmations. Four-hour FX candles are aggregated from completed hourly bars. The live loop refreshes completed-candle history periodically and evaluates it against fresh public quotes. Paper entries execute from the next fresh quote after the signal candle, and the same completed signal candle cannot repeatedly trigger entries. Stops, targets and trailing stops use completed-candle true-range ATR. The OHLCV backtester calls the same strategy using only information available at each historical decision point and models entry no earlier than the next bar.
 
 The profile distributes each candle's volume evenly across its high-low range, so it is an OHLCV estimate rather than tick-level volume-at-price. Liquidity pools are inferred from repeated confirmed swing highs/lows, not actual global stop-order locations. Neither approach guarantees execution or profitable results.
 
@@ -88,9 +88,9 @@ The profile distributes each candle's volume evenly across its high-low range, s
 
 | Setting | Default |
 |---|---:|
-| Starting paper equity | $10,000 |
+| Starting paper equity | $1,000 |
 | Risk budget per simulated entry | 0.25% |
-| Maximum position notional | $1,000 |
+| Maximum position notional | $250 |
 | Maximum gross exposure | 1.0 × paper equity |
 | Daily loss lockout | 2% |
 | Maximum entry spread | 25 bps |
@@ -120,6 +120,7 @@ The risk controls are safeguards for the simulator, not guarantees against loss 
 | `GET /api/risk` | Daily risk and portfolio guardrail status |
 | `GET /api/readiness` | Feed and external configuration readiness checklist |
 | `GET /api/backtest/bybit/{symbol}` | Fetch Bybit candles and backtest |
+| `GET /api/backtest/fx/{symbol}` | Fetch public indicative FX candles and backtest |
 | `GET /api/backtest/mt5/{symbol}` | Fetch MT5 candles and backtest |
 
 ## Research and data maintenance
@@ -156,6 +157,6 @@ FX paper accounting requires an explicit quote-to-account conversion. The includ
 
 ## Safe runtime configuration
 
-The application rejects non-loopback host bindings and rejects `PAPER_ONLY=false`. The supported default is `HOST=127.0.0.1`, `PAPER_ONLY=true`, `AUTO_TRADE_ENABLED=false`, and `FX_PROVIDER=manual`. The Windows setup script reapplies those safety settings without replacing other local settings. Never expose this dashboard to a public network. No exchange trading API keys are needed or supported.
+The application rejects non-loopback host bindings and rejects `PAPER_ONLY=false`. The configured profile uses `HOST=127.0.0.1`, `PAPER_ONLY=true`, `AUTO_TRADE_ENABLED=false`, `INITIAL_EQUITY=1000`, `DATABASE_PATH=data/mahlika-paper-1000.db`, `FX_PROVIDER=public`, and `MARKET_TIMEFRAMES=1,5,15,30,60,240,D,W`. The new database path isolates this account from previous project data. The Windows setup script reapplies those safety settings without replacing other local settings. Never expose this dashboard to a public network. No exchange trading API keys are needed or supported.
 
 For local diagnostics, run `python scripts/verify_local.py --database-only` while the app is stopped. On Windows, `scripts/verify_windows.ps1` starts a temporary local server, checks the read-only API and dashboard assets, then stops that server. It does not submit a paper order.

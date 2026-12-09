@@ -3,9 +3,9 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 async function get(path){const response=await fetch(path);if(!response.ok)throw Error(response.statusText);return response.json()}
 async function refresh(){
   try{
-    const paths=["/api/overview","/api/markets","/api/signals","/api/positions","/api/orders","/api/automation"];
+    const paths=["/api/overview","/api/markets","/api/signals","/api/positions","/api/orders","/api/automation","/api/timeframes"];
     const data=await Promise.all(paths.map(get));
-    const overview=data[0],markets=data[1],signals=data[2],positions=data[3],orders=data[4],automation=data[5];
+    const overview=data[0],markets=data[1],signals=data[2],positions=data[3],orders=data[4],automation=data[5],timeframes=data[6];
     document.querySelector("#equity").textContent="$"+fmt(overview.equity);
     document.querySelector("#cash").textContent="$"+fmt(overview.cash);
     document.querySelector("#pnl").textContent="$"+fmt(overview.realized_pnl);
@@ -18,6 +18,7 @@ async function refresh(){
     }).join("")||"<tr><td colspan=8>No candle history or signals yet</td></tr>";
     document.querySelector("#positions").innerHTML=positions.map(item=>"<p>"+esc(item.symbol)+": "+fmt(item.quantity)+" @ "+fmt(item.average_price)+" (mark "+fmt(item.mark_price)+")</p>").join("")||"No positions";
     document.querySelector("#health").textContent=Object.entries(overview.feed_errors).map(([key,value])=>esc(key)+": "+esc(value)).join("\n")||"Feeds reporting normally";
+    document.querySelector("#timeframes").textContent=JSON.stringify(timeframes,null,2);
     document.querySelector("#automation").textContent="Status: "+(automation.enabled?"AUTO PAPER ON":"OFF")+"\n"+automation.events.slice(0,12).map(item=>esc(item.time)+" · "+esc(item.type)+" · "+esc(item.symbol)+" · "+esc(item.detail)).join("\n");
     document.querySelector("#orders").textContent=orders.slice(0,10).map(item=>esc(item.symbol)+" "+esc(item.side)+" "+fmt(item.quantity)+" · "+esc(item.status)+" · "+fmt(item.fill_price)+" · "+esc(item.reason)).join("\n")||"No orders";
   }catch(error){document.querySelector("#health").textContent=error.message}
@@ -36,6 +37,11 @@ document.querySelector("#run-bybit").addEventListener("click",()=>{
   const symbol=encodeURIComponent(document.querySelector("#backtest-symbol").value.trim().toUpperCase());
   const interval=encodeURIComponent(document.querySelector("#backtest-interval").value);
   showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=200");
+});
+document.querySelector("#run-public-fx").addEventListener("click",()=>{
+  const symbol=encodeURIComponent(document.querySelector("#public-fx-symbol").value.trim().toUpperCase());
+  const interval=encodeURIComponent(document.querySelector("#public-fx-interval").value);
+  showBacktest("/api/backtest/fx/"+symbol+"?interval="+interval+"&limit=200");
 });
 document.querySelector("#run-mt5").addEventListener("click",()=>{
   const symbol=encodeURIComponent(document.querySelector("#mt5-symbol").value.trim().toUpperCase());

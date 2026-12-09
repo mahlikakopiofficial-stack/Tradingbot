@@ -4,12 +4,15 @@ from pydantic import ValidationError
 from app.config import Settings
 
 
-def test_defaults_are_loopback_and_paper_only():
+def test_defaults_are_loopback_paper_and_isolated_1000_account():
     settings = Settings(_env_file=None)
     assert settings.host == "127.0.0.1"
     assert settings.paper_only is True
     assert settings.auto_trade_enabled is False
-    assert settings.fx_provider == "manual"
+    assert settings.initial_equity == 1000
+    assert settings.database_path == "data/mahlika-paper-1000.db"
+    assert settings.fx_provider == "public"
+    assert settings.timeframe_list == ["1", "5", "15", "30", "60", "240", "D", "W"]
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.20", "example.com"])
@@ -43,7 +46,27 @@ def test_unsafe_or_invalid_risk_and_runtime_settings_are_rejected(kwargs):
         Settings(_env_file=None, **kwargs)
 
 
-def test_only_supported_fx_provider_is_accepted():
-    assert Settings(_env_file=None, fx_provider="MT5").fx_provider == "mt5"
+def test_supported_fx_providers_are_accepted():
+    for provider in ("public", "MT5", "manual"):
+        assert Settings(_env_file=None, fx_provider=provider).fx_provider == provider.lower()
     with pytest.raises(ValidationError, match="FX_PROVIDER"):
         Settings(_env_file=None, fx_provider="unknown")
+
+
+@pytest.mark.parametrize("timeframes", [
+    "1,5,15,30,60,240,D,W",
+    "15",
+])
+def test_supported_market_timeframes_are_accepted(timeframes):
+    assert Settings(_env_file=None, market_timeframes=timeframes).timeframe_list
+
+
+@pytest.mark.parametrize("timeframes", [
+    "",
+    "1,5,5,15",
+    "1,5,30",
+    "1,5,15,2h",
+])
+def test_invalid_market_timeframes_are_rejected(timeframes):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, market_timeframes=timeframes)

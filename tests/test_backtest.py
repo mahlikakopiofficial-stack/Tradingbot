@@ -30,6 +30,7 @@ def test_backtest_returns_metrics_and_is_paper_only():
     result = run_backtest(sample_candles())
     assert result["paper_only"] is True
     assert result["bars"] == 80
+    assert result["initial_equity"] == 1000.0
     assert result["final_equity"] > 0
     assert result["max_drawdown_pct"] >= 0
     assert result["fees_included"] is True

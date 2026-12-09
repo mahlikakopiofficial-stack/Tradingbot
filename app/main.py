@@ -107,6 +107,8 @@ async def automation():
         "strategy": "Volume profile POC/VAH/VAL/HVN/LVN + liquidity sweep/reclaim/rejection + volume confirmation",
         "strategy_parameters": cfg.strategy_parameters(),
         "strategy_timeframe": cfg.strategy_timeframe,
+        "market_timeframes": cfg.timeframe_list,
+        "multi_timeframe_history": {key: len(value) for key, value in market.multi_timeframe_history.items()},
         "completed_candle_history": {
             key: len(value) for key, value in market.candle_history.items()
         },
@@ -128,6 +130,8 @@ async def portfolio_allocation():
         }
     candidates = []
     for snapshot in market.latest.values():
+        if snapshot.asset_class == "forex" and snapshot.spread_bps is None:
+            continue
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
         if broker.position_key(snapshot.asset_class, snapshot.symbol) in active_keys:
             continue
@@ -181,7 +185,7 @@ async def readiness():
         f"crypto:{symbol}" for symbol in cfg.symbols("crypto")
     ]
     expected_candle_keys = list(expected_market_keys)
-    if cfg.fx_provider == "mt5":
+    if cfg.fx_provider in {"mt5", "public"}:
         fx_keys = [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
         expected_market_keys.extend(fx_keys)
         expected_candle_keys.extend(fx_keys)
@@ -211,16 +215,37 @@ async def readiness():
         "missing_market_feeds": missing_markets,
         "feeds_seen": len(market.latest),
         "candle_histories_seen": len(market.candle_history),
+        "configured_timeframes": cfg.timeframe_list,
+        "multi_timeframe_histories_seen": len(market.multi_timeframe_history),
         "missing_candle_history": missing_candles,
         "stale_feeds": stale,
         "feed_errors": relevant_errors,
         "external_checks_required": [
             "Windows MT5 read-only smoke test" if cfg.fx_provider == "mt5"
+            else "Public FX feed freshness and quote-conversion review" if cfg.fx_provider == "public"
             else "MT5 setup and symbol mapping before adding forex data",
             "SQLite backup and restore drill on the target machine",
             "Multi-hour reconnect and browser visual check on the target machine",
             "Review volume-profile and liquidity-sweep signals on completed target-market candles",
         ],
+    }
+
+
+@app.get("/api/timeframes")
+async def timeframe_status():
+    expected = [
+        f"{asset}:{symbol}:{interval}"
+        for asset in ("crypto", "forex")
+        for symbol in cfg.symbols(asset)
+        for interval in cfg.timeframe_list
+        if asset == "crypto" or cfg.fx_provider in {"public", "mt5"}
+    ]
+    return {
+        "configured": cfg.timeframe_list,
+        "strategy_timeframe": cfg.strategy_timeframe,
+        "history_counts": {key: len(market.multi_timeframe_history.get(key, [])) for key in expected},
+        "missing": [key for key in expected if key not in market.multi_timeframe_history],
+        "paper_only": True,
     }
 
 
@@ -314,6 +339,23 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
         raise HTTPException(400, str(exc)) from exc
     except (RuntimeError, OSError, httpx.HTTPError) as exc:
         raise HTTPException(502, f"Historical crypto data unavailable: {exc}") from exc
+
+
+@app.get("/api/backtest/fx/{symbol}")
+async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200):
+    try:
+        candles = await market.public_fx.candles(symbol.upper(), interval, limit)
+        result = _run_backtest(candles, allow_short=True)
+        result.update({
+            "source": "Yahoo Finance public indicative FX OHLC",
+            "symbol": symbol.upper(), "interval": interval,
+            "volume_note": "FX volume may be absent or tick volume; it is not centralized traded volume.",
+        })
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (RuntimeError, OSError, httpx.HTTPError) as exc:
+        raise HTTPException(502, f"Public FX historical data unavailable: {exc}") from exc
 
 
 @app.get("/api/backtest/mt5/{symbol}")
