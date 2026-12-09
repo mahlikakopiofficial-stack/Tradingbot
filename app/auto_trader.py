@@ -124,6 +124,8 @@ class AutoTrader:
     def _process_snapshot(self, snapshot, allocation, candles):
         if not self.enabled:
             return None
+        if snapshot.asset_class == "forex" and snapshot.spread_bps is None:
+            return {"action": "hold", "reason": "FX paper entry blocked: verified bid/ask is unavailable"}
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
         signal = self.strategy.evaluate(
             candles, spread_bps=snapshot.spread_bps,
