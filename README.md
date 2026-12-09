@@ -90,7 +90,7 @@ The profile distributes each candle's volume evenly across its high-low range, s
 |---|---:|
 | Starting paper equity | $1,000 |
 | Risk budget per simulated entry | 0.25% |
-| Maximum position notional | $1,000 |
+| Maximum position notional | $250 |
 | Maximum gross exposure | 1.0 × paper equity |
 | Daily loss lockout | 2% |
 | Maximum entry spread | 25 bps |
@@ -120,6 +120,7 @@ The risk controls are safeguards for the simulator, not guarantees against loss 
 | `GET /api/risk` | Daily risk and portfolio guardrail status |
 | `GET /api/readiness` | Feed and external configuration readiness checklist |
 | `GET /api/backtest/bybit/{symbol}` | Fetch Bybit candles and backtest |
+| `GET /api/backtest/fx/{symbol}` | Fetch public indicative FX candles and backtest |
 | `GET /api/backtest/mt5/{symbol}` | Fetch MT5 candles and backtest |
 
 ## Research and data maintenance
