@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.market.yahoo_crypto import YahooCryptoPublic
 
 
-def _range(days, interval_minutes=15):
+def _range(days, interval_minutes=5):
     now_seconds = int(datetime.now(UTC).timestamp())
     step = interval_minutes * 60
     last_completed_start = (now_seconds // step) * step - step
@@ -22,11 +22,11 @@ async def _run(days, symbols, spread_bps):
     settings = get_settings()
     adapter = YahooCryptoPublic()
     start, end = _range(days)
-    expected_step = 15 * 60
+    expected_step = 5 * 60
     results = {}
     for symbol in symbols:
         candles = await adapter.candles_range(
-            symbol=symbol, interval="15", start=start, end=end
+            symbol=symbol, interval="5", start=start, end=end
         )
         timestamps = [
             datetime.fromisoformat(item["timestamp"].replace("Z", "+00:00"))
@@ -41,7 +41,7 @@ async def _run(days, symbols, spread_bps):
             for index in range(1, len(timestamps))
             if (timestamps[index] - timestamps[index - 1]).total_seconds() != expected_step
         ]
-        expected_bars = days * 24 * 4
+        expected_bars = days * 24 * 12
         if (
             len(candles) != expected_bars
             or gaps
@@ -68,7 +68,7 @@ async def _run(days, symbols, spread_bps):
         )
         report.update({
             "symbol": symbol,
-            "timeframe": "15m",
+            "timeframe": "5m",
             "requested_days": days,
             "data_start": timestamps[0].isoformat(),
             "data_end": timestamps[-1].isoformat(),
@@ -80,7 +80,7 @@ async def _run(days, symbols, spread_bps):
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "paper_only": True,
-        "strategy": "ema20_vwap_volume_profile",
+        "strategy": "ema50_vwap_crossover",
         "timeframe": "15m",
         "days": days,
         "initial_equity_per_symbol_usd": settings.initial_equity,
@@ -96,7 +96,7 @@ async def _run(days, symbols, spread_bps):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run a paper-only Yahoo Finance crypto 15m historical backtest."
+        description="Run a paper-only Yahoo Finance crypto 5m historical backtest."
     )
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
