@@ -8,8 +8,8 @@ An independent **crypto + forex market research and paper-trading simulator**. I
 
 - Public Bybit Spot order-book monitoring over REST + WebSocket.
 - Optional MetaTrader 5 read-only FX quotes and historical rates.
-- EMA, RSI, MACD, Bollinger Bands, sampled quote ATR, order-book imbalance, trade-pressure and VWAP research helpers.
-- Ensemble signal scoring with warm-up and spread filters.
+- Completed-candle volume profile (POC, VAH, VAL, HVNs and LVNs) plus repeated swing-high/low liquidity-sweep entry strategy.
+- Unified dashboard, automatic paper engine and historical backtester using the same volume/liquidity entry rules.
 - Automatic simulated entries and exits: stop, target, trailing stop and opposite-signal exit.
 - Paper account with fee/slippage simulation, mark-to-market equity and SQLite persistence.
 - Risk guardrails: per-position notional, gross exposure, per-trade risk, daily loss lockout and stale-data rejection.
@@ -74,9 +74,11 @@ Supported timeframes: M1, M5, M15, M30, H1, H4 and D1. A broker may use differen
 
 ## Automation behaviour
 
-The live dashboard's automatic paper strategy samples the latest quote approximately every five seconds and requires at least 35 samples. Its score combines EMA 9/21 direction (50%), MACD histogram direction (35%) and an outer Bollinger Band vote (15%). RSI and spread filters gate entries. Exit levels are based on a sampled-price ATR proxy.
+The dashboard and historical backtester use the same completed-candle volume-profile/liquidity-sweep strategy. Default crypto history is 100 completed 15-minute candles. The strategy builds POC, VAH, VAL, high-volume nodes and low-volume nodes, then identifies repeated swing-high and swing-low liquidity pools. An entry candidate requires a sweep and reclaim/rejection at a relevant profile area, above-average candle volume and an acceptable spread.
 
-This live quote-sampled strategy is deliberately labelled a research prototype. It is not the same as the historical OHLCV backtester, which uses completed bars, true-range ATR and next-bar execution. Neither engine has been validated for profitability.
+The live loop refreshes completed-candle history periodically and evaluates it against fresh public quotes. Paper entries execute from the next fresh quote after the signal candle, and the same completed signal candle cannot repeatedly trigger entries. Stops, targets and trailing stops use completed-candle true-range ATR. The OHLCV backtester calls the same strategy using only information available at each historical decision point and models entry no earlier than the next bar.
+
+The profile distributes each candle's volume evenly across its high-low range, so it is an OHLCV estimate rather than tick-level volume-at-price. Liquidity pools are inferred from repeated confirmed swing highs/lows, not actual global stop-order locations. Neither approach guarantees execution or profitable results.
 
 ## Risk defaults
 
