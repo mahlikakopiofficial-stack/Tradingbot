@@ -26,18 +26,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl --fail --show-error --silent --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_SHA}" \
+            -o source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz --strip-components=1 -C source
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: Install project
+        working-directory: source
         run: |
           python -m pip install --upgrade pip
           pip install -e .
       - name: Run historical paper backtest against public Bybit data
+        working-directory: source
         env:
           DAYS: ${{ github.event.inputs.days || '30' }}
           SPREAD_BPS: ${{ github.event.inputs.spread_bps || '10' }}
@@ -51,6 +61,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mahlika-paper-backtest-${{ github.run_id }}
-          path: reports/backtest-30d.json
+          path: source/reports/backtest-30d.json
           if-no-files-found: warn
           retention-days: 30
