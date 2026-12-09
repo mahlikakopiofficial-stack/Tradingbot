@@ -7,9 +7,9 @@ Example request body:
 
 ```json
 {
-  "initial_equity": 10000,
+  "initial_equity": 1000,
   "risk_per_trade": 0.0025,
-  "max_position_notional": 1000,
+  "max_position_notional": 250,
   "fee_bps": 6,
   "slippage_bps": 2,
   "candles": [
