@@ -109,10 +109,13 @@ class StructureBreakoutStrategy:
             if str(candles[-1].get("timestamp", "")) == self._rows[-1]["timestamp"]:
                 return
             can_extend = False
-        if can_extend and len(candles) == len(self._rows) + 1:
-            if str(candles[-2].get("timestamp", "")) == self._rows[-1]["timestamp"]:
-                self._append_row(candles[-1])
-                return
+        if (
+            can_extend
+            and len(candles) == len(self._rows) + 1
+            and str(candles[-2].get("timestamp", "")) == self._rows[-1]["timestamp"]
+        ):
+            self._append_row(candles[-1])
+            return
         self._reset_cache()
         self._first_row_id = first_id
         for item in candles:
