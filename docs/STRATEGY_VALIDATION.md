@@ -19,7 +19,7 @@ The spread is an assumption, not measured historical spread. Yahoo OHLCV does no
 
 ## Strategy limitations
 
-The current Volume Profile + Liquidity Sweep strategy uses:
+The previous Volume Profile + Liquidity Sweep strategy used:
 - an approximate volume profile that distributes each candle's volume evenly across its high-low range;
 - repeated swing highs/lows as proxies for liquidity pools;
 - candle-volume confirmation.
@@ -50,7 +50,7 @@ python scripts/backtest_30d.py --days 30 --symbols BTCUSDT,ETHUSDT,SOLUSDT --spr
 The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs. The market data source must not be misrepresented as Bybit data.
 
 
-## Observed 30-day run (2026-12-09)
+## Previous strategy baseline: Volume Profile + Liquidity Sweep (2026-12-09)
 
 The GitHub Actions run used 2,880 completed 15-minute Yahoo Finance crypto candles per symbol and completed successfully. Each symbol was simulated independently from a $1,000 starting balance. The assumed costs were 10 bps full spread, 6 bps taker fee per side, and 2 bps slippage per side.
 
