@@ -4,6 +4,7 @@ from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 SUPPORTED_MARKET_TIMEFRAMES = ("1", "5", "15", "30", "60", "240", "D", "W")
 
 
