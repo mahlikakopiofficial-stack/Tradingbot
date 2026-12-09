@@ -97,6 +97,11 @@ class PaperBroker:
             raise ValueError("Market data is stale or timestamp is invalid")
         if request.asset_class != snapshot.asset_class or request.symbol.upper() != snapshot.symbol.upper():
             raise ValueError("Order and market snapshot instrument do not match")
+        if request.asset_class == "forex" and (snapshot.bid is None or snapshot.ask is None):
+            raise ValueError(
+                "FX paper execution is blocked: the configured public feed supplies indicative "
+                "last prices but no bid/ask spread. Use a read-only FX source with bid/ask quotes."
+            )
         conversion = self._conversion(snapshot)
         mark = snapshot.ask if request.side == "buy" else snapshot.bid
         if mark is None or mark <= 0:
