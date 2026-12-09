@@ -20,6 +20,14 @@ on:
         description: "Assumed full quoted spread in basis points"
         required: true
         default: "10"
+      strategy:
+        description: "Paper strategy to evaluate"
+        required: true
+        type: choice
+        options:
+          - ema59_200_rsi_volume
+          - three_swing_structure_breakout
+        default: ema59_200_rsi_volume
 permissions:
   contents: read
 jobs:
@@ -29,13 +37,13 @@ jobs:
     steps:
       - name: Download source archive
         env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           curl --fail --show-error --silent --location \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Authorization: Bearer \${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/tarball/${SOURCE_SHA}" \
+            "https://api.github.com/repos/\${GITHUB_REPOSITORY}/tarball/\${SOURCE_SHA}" \
             -o source.tar.gz
           mkdir source
           tar -xzf source.tar.gz --strip-components=1 -C source
@@ -50,18 +58,20 @@ jobs:
       - name: Run historical paper backtest against public Yahoo Finance data
         working-directory: source
         env:
-          DAYS: ${{ github.event.inputs.days || '30' }}
-          SPREAD_BPS: ${{ github.event.inputs.spread_bps || '10' }}
+          DAYS: \${{ github.event.inputs.days || '30' }}
+          SPREAD_BPS: \${{ github.event.inputs.spread_bps || '10' }}
+          STRATEGY: \${{ github.event.inputs.strategy || 'ema59_200_rsi_volume' }}
         run: |
           python scripts/backtest_30d.py \
             --days "$DAYS" \
             --spread-bps "$SPREAD_BPS" \
+            --strategy "$STRATEGY" \
             --output reports/backtest-30d.json
       - name: Upload historical report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mahlika-paper-backtest-${{ github.run_id }}
+          name: mahlika-paper-backtest-\${{ github.run_id }}
           path: source/reports/backtest-30d.json
           if-no-files-found: warn
           retention-days: 30
