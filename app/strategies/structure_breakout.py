@@ -13,16 +13,15 @@ def _ema(values, period):
 
 def _confirmed_pivots(rows, left=2, right=2):
     highs, lows = [], []
-    # A pivot at i is usable only after its right-side confirmation candles exist.
     for i in range(left, len(rows) - right):
         high = rows[i]["high"]
         low = rows[i]["low"]
-        if all(high > rows[j]["high"] for j in range(i-left, i)) and all(
-            high >= rows[j]["high"] for j in range(i+1, i+right+1)
+        if all(high > rows[j]["high"] for j in range(i - left, i)) and all(
+            high >= rows[j]["high"] for j in range(i + 1, i + right + 1)
         ):
             highs.append((i, high))
-        if all(low < rows[j]["low"] for j in range(i-left, i)) and all(
-            low <= rows[j]["low"] for j in range(i+1, i+right+1)
+        if all(low < rows[j]["low"] for j in range(i - left, i)) and all(
+            low <= rows[j]["low"] for j in range(i + 1, i + right + 1)
         ):
             lows.append((i, low))
     return highs, lows
@@ -31,10 +30,10 @@ def _confirmed_pivots(rows, left=2, right=2):
 class StructureBreakoutStrategy:
     """5m HH/HL or LL/LH trend structure with confirmed swing breakout.
 
-    Uses three rising confirmed swing highs AND lows for bullish structure,
-    or three falling confirmed swing lows AND highs for bearish structure.
-    Entry signal occurs only on a completed-candle close through the latest
-    confirmed swing level, with EMA200 and relative-volume confirmation.
+    The evaluator caches sequential candle prefixes, so historical backtests
+    update EMA and confirmed pivots incrementally instead of rescanning all
+    prior candles on every bar. Cache reuse requires the same first candle
+    object and a strictly extended prefix.
     """
 
     def __init__(self, left=2, right=2, ema_period=200, volume_period=20,
@@ -44,40 +43,108 @@ class StructureBreakoutStrategy:
         self.ema_period = int(ema_period)
         self.volume_period = int(volume_period)
         self.volume_multiple = float(volume_multiple)
+        if min(self.left, self.right, self.ema_period, self.volume_period) <= 0:
+            raise ValueError("Pivot and indicator periods must be positive.")
+        if not isfinite(self.volume_multiple) or self.volume_multiple <= 0:
+            raise ValueError("volume_multiple must be a positive finite number.")
+        self._reset_cache()
+
+    def _reset_cache(self):
+        self._rows = []
+        self._highs = []
+        self._lows = []
+        self._ema_value = None
+        self._first_row_id = None
+
+    def _append_row(self, item):
+        try:
+            row = {key: float(item[key]) for key in ("open", "high", "low", "close", "volume")}
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Structure strategy received invalid OHLCV data.") from exc
+        if not all(isfinite(value) for value in row.values()):
+            raise ValueError("Structure strategy received non-finite OHLCV data.")
+        if (
+            row["volume"] < 0 or row["low"] <= 0
+            or row["high"] < max(row["open"], row["close"], row["low"])
+            or row["low"] > min(row["open"], row["close"], row["high"])
+        ):
+            raise ValueError("Structure strategy received invalid OHLCV data.")
+        row["timestamp"] = str(item.get("timestamp", ""))
+        self._rows.append(row)
+
+        if len(self._rows) == self.ema_period:
+            self._ema_value = sum(r["close"] for r in self._rows) / self.ema_period
+        elif len(self._rows) > self.ema_period:
+            alpha = 2.0 / (self.ema_period + 1)
+            self._ema_value = alpha * row["close"] + (1.0 - alpha) * self._ema_value
+
+        pivot_index = len(self._rows) - self.right - 1
+        if pivot_index < self.left:
+            return
+        pivot = self._rows[pivot_index]
+        left_rows = self._rows[pivot_index - self.left:pivot_index]
+        right_rows = self._rows[pivot_index + 1:pivot_index + self.right + 1]
+        if len(right_rows) != self.right:
+            return
+        if all(pivot["high"] > r["high"] for r in left_rows) and all(
+            pivot["high"] >= r["high"] for r in right_rows
+        ):
+            self._highs.append((pivot_index, pivot["high"]))
+        if all(pivot["low"] < r["low"] for r in left_rows) and all(
+            pivot["low"] <= r["low"] for r in right_rows
+        ):
+            self._lows.append((pivot_index, pivot["low"]))
+
+    def _sync_history(self, candles):
+        if not candles:
+            self._reset_cache()
+            return
+        first_id = id(candles[0])
+        can_extend = (
+            self._first_row_id == first_id
+            and len(candles) >= len(self._rows)
+            and self._rows
+        )
+        if can_extend and len(candles) == len(self._rows):
+            if str(candles[-1].get("timestamp", "")) == self._rows[-1]["timestamp"]:
+                return
+            can_extend = False
+        if can_extend and len(candles) == len(self._rows) + 1:
+            if str(candles[-2].get("timestamp", "")) == self._rows[-1]["timestamp"]:
+                self._append_row(candles[-1])
+                return
+        self._reset_cache()
+        self._first_row_id = first_id
+        for item in candles:
+            self._append_row(item)
 
     def evaluate(self, candles, spread_bps=None, allow_short=False):
         minimum = max(self.ema_period + 1, self.volume_period + 2, 220)
         if not isinstance(candles, list) or len(candles) < minimum:
-            return {"ready": False, "action": "hold", "entry_allowed": False,
-                    "score": 0.0, "reason": f"Warming up: {minimum} completed candles required.",
-                    "indicators": {}}
-        rows = []
-        for item in candles:
-            row = {k: float(item[k]) for k in ("open", "high", "low", "close", "volume")}
-            if not all(isfinite(v) for v in row.values()):
-                raise ValueError("Structure strategy received non-finite OHLCV data.")
-            if row["volume"] < 0 or row["low"] <= 0 or row["high"] < max(
-                row["open"], row["close"], row["low"]
-            ) or row["low"] > min(row["open"], row["close"], row["high"]):
-                raise ValueError("Structure strategy received invalid OHLCV data.")
-            row["timestamp"] = str(item["timestamp"])
-            rows.append(row)
+            return {
+                "ready": False, "action": "hold", "entry_allowed": False,
+                "score": 0.0,
+                "reason": f"Warming up: {minimum} completed candles required.",
+                "indicators": {},
+            }
+        self._sync_history(candles)
+        if len(self._highs) < 3 or len(self._lows) < 3:
+            return {
+                "ready": True, "action": "hold", "entry_allowed": False,
+                "score": 0.0, "reason": "Not enough confirmed swing points.",
+                "indicators": {"ema200": self._ema_value},
+            }
 
-        closes = [r["close"] for r in rows]
-        ema200 = _ema(closes, self.ema_period)
-        highs, lows = _confirmed_pivots(rows, self.left, self.right)
-        if len(highs) < 3 or len(lows) < 3:
-            return {"ready": True, "action": "hold", "entry_allowed": False,
-                    "score": 0.0, "reason": "Not enough confirmed swing points.",
-                    "indicators": {"ema200": ema200}}
-        last_close = closes[-1]
-        prev_close = closes[-2]
-        recent_volume = rows[-1]["volume"]
-        avg_volume = sum(r["volume"] for r in rows[-self.volume_period-1:-1]) / self.volume_period
+        last_close = self._rows[-1]["close"]
+        prev_close = self._rows[-2]["close"]
+        recent_volume = self._rows[-1]["volume"]
+        avg_volume = sum(
+            row["volume"] for row in self._rows[-self.volume_period - 1:-1]
+        ) / self.volume_period
         volume_ok = avg_volume > 0 and recent_volume >= avg_volume * self.volume_multiple
 
-        last_highs = highs[-3:]
-        last_lows = lows[-3:]
+        last_highs = self._highs[-3:]
+        last_lows = self._lows[-3:]
         bullish_structure = (
             last_highs[0][1] < last_highs[1][1] < last_highs[2][1]
             and last_lows[0][1] < last_lows[1][1] < last_lows[2][1]
@@ -89,16 +156,19 @@ class StructureBreakoutStrategy:
         breakout_level = last_highs[-1][1]
         breakdown_level = last_lows[-1][1]
         long_signal = (
-            bullish_structure and ema200 is not None and last_close > ema200
+            bullish_structure and self._ema_value is not None
+            and last_close > self._ema_value
             and prev_close <= breakout_level < last_close and volume_ok
         )
         short_signal = (
-            bearish_structure and ema200 is not None and last_close < ema200
+            bearish_structure and self._ema_value is not None
+            and last_close < self._ema_value
             and prev_close >= breakdown_level > last_close and volume_ok
         )
         action = "buy" if long_signal else "sell" if short_signal else "hold"
         return {
-            "ready": True, "action": action,
+            "ready": True,
+            "action": action,
             "entry_allowed": action == "buy" or (action == "sell" and allow_short),
             "score": 0.8 if action != "hold" else 0.0,
             "reason": (
@@ -109,7 +179,7 @@ class StructureBreakoutStrategy:
                 "No confirmed three-swing structure breakout with trend and volume filters."
             ),
             "indicators": {
-                "ema200": ema200, "breakout_high": breakout_level,
+                "ema200": self._ema_value, "breakout_high": breakout_level,
                 "breakdown_low": breakdown_level, "volume": recent_volume,
                 "volume_sma20": avg_volume, "volume_multiple": self.volume_multiple,
                 "bullish_structure": bullish_structure,
