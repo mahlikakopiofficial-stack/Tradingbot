@@ -144,6 +144,7 @@ def run_backtest(
         atr = _true_atr(data, index)
 
         can_enter = signal["action"] == "buy" or (allow_short and signal["action"] == "sell")
+        opened_this_bar = False
         if position is None and signal["ready"] and can_enter and atr:
             direction = 1 if signal["action"] == "buy" else -1
             distance = atr * stop_atr_multiple
@@ -170,9 +171,10 @@ def run_backtest(
                         "stop": entry - direction * distance,
                         "target": entry + direction * atr * target_atr_multiple,
                     }
+                    opened_this_bar = True
 
         if position is not None:
-            if atr:
+            if atr and not opened_this_bar:
                 trailing = (
                     candle["close"]
                     - position["direction"] * atr * trailing_atr_multiple
