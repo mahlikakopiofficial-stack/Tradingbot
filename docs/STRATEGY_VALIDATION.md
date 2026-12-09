@@ -4,7 +4,7 @@
 
 The historical runner uses Yahoo Finance's public crypto chart feed for BTC-USD, ETH-USD and SOL-USD, mapped to the project's BTCUSDT, ETHUSDT and SOLUSDT research labels. It is read-only and runs the existing strategy through the paper backtest engine. Yahoo's USD-quoted series are a cross-venue proxy; they are not Bybit's own execution prices. It does not connect to private endpoints or submit orders.
 
-The default run is 30 calendar days of 15-minute BTCUSDT, ETHUSDT and SOLUSDT candles (2,880 completed candles per symbol). It refuses to emit a report if the candle count, first/last timestamp, or 15-minute continuity check fails.
+The current runner uses 30 calendar days of 5-minute BTCUSDT, ETHUSDT and SOLUSDT candles (8,640 completed candles per symbol). Yahoo Finance's 5-minute history is limited to a recent window, so the runner accepts 1–60 days. It refuses to emit a report for empty data, naive or malformed timestamps, duplicate/out-of-order candles, missing bars, gaps, or an unexpected first/last timestamp.
 
 ## Cost model
 
@@ -17,14 +17,20 @@ The simulator includes:
 
 The spread is an assumption, not measured historical spread. Yahoo OHLCV does not contain historical bid/ask quotes or order-book depth. A positive result under this model is not proof of executable profitability.
 
-## Strategy limitations
+## Current historical strategy: 5-minute structure breakout
 
-The previous Volume Profile + Liquidity Sweep strategy used:
-- an approximate volume profile that distributes each candle's volume evenly across its high-low range;
-- repeated swing highs/lows as proxies for liquidity pools;
-- candle-volume confirmation.
+The historical runner uses a separate three-swing structure-breakout strategy, not the dashboard's Volume Profile + Liquidity Sweep paper strategy:
+- bullish structure requires three successively higher confirmed swing highs and three successively higher confirmed swing lows;
+- bearish structure requires three successively lower confirmed swing lows and three successively lower confirmed swing highs;
+- a completed candle must close through the latest confirmed swing level;
+- EMA200 trend direction and at least 1.2× the prior 20 completed candles' average volume are required;
+- pivots use two left and two right candles and cannot be used until the right-side candles have completed;
+- spot simulation keeps short entries disabled;
+- entry is no earlier than the next candle open, with ATR-based stop, target and trailing-stop simulation.
 
-These are OHLCV-derived proxies, not exchange-native volume-at-price or actual resting stop/order data. The backtest uses next-bar-open entries and a conservative stop-first rule if a candle touches both stop and target. It does not model historical order-book depth, queue position, market impact, partial fills, outages, funding, or latency.
+This is an OHLCV price-structure proxy, not a view of actual resting orders or exchange-wide liquidity. The backtest uses a conservative stop-first rule if a candle touches both stop and target. It does not model historical order-book depth, queue position, market impact, partial fills, outages, funding, or latency. It also does not prove a durable statistical edge.
+
+The dashboard's separate Volume Profile + Liquidity Sweep strategy estimates a volume profile by distributing candle volume across each high-low range and infers liquidity pools from repeated swing highs/lows. These are approximations, not exchange-native volume-at-price or actual resting stop/order data.
 
 The trailing stop is not advanced using the pre-entry signal candle before the first post-entry bar has completed.
 
@@ -47,7 +53,7 @@ Do not tune parameters against the same period used to claim performance. Do not
 python scripts/backtest_30d.py --days 30 --symbols BTCUSDT,ETHUSDT,SOLUSDT --spread-bps 10
 ```
 
-The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs. The market data source must not be misrepresented as Bybit data.
+The JSON report records the data period, source, per-symbol results, trade list, equity curve and assumed execution costs. The 5-minute Yahoo runner supports at most 60 days and expects 8,640 bars for a complete 30-day window. The market data source must not be misrepresented as Bybit data.
 
 
 ## Previous strategy baseline: Volume Profile + Liquidity Sweep (2026-12-09)
