@@ -245,7 +245,7 @@ def run_backtest(
     return {
         "mode": "historical_paper_backtest",
         "paper_only": True,
-        "strategy": "ema20_vwap_volume_profile",
+        "strategy": "ema50_vwap_crossover",
         "allow_short": allow_short,
         "bars": len(data),
         "initial_equity": round(initial_equity, 2),
