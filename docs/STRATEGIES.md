@@ -60,3 +60,30 @@ If stop and target are both touched in one candle, the backtester assumes the st
 - Live automatic entries are paper-only and depend on fresh quote data after a completed-candle signal.
 - Forex contract multipliers, broker-specific minimum lots, swap/rollover and margin mechanics are not exhaustively modelled.
 - Historical results and indicator confluence are not evidence of profitability or predictive accuracy.
+
+
+## Alternative historical research strategy: EMA59/EMA200 + RSI + volume
+
+This selectable strategy is available to the historical paper runner. It does not replace the dashboard's current Volume Profile + Liquidity Sweep paper engine or the three-swing structure-breakout baseline.
+
+### Entry confirmation
+
+- A fresh bullish crossover requires EMA59 to move from at/below EMA200 on the previous completed candle to above EMA200 on the current completed candle.
+- A fresh bearish crossover requires the inverse. Merely remaining above or below both EMAs does not generate a repeat signal.
+- EMA values are calculated from candle closes. The EMA200 requires a full 200-candle seed, and a previous EMA200 value is required to confirm a crossover.
+- Long confirmation requires Wilder RSI(14) between 52 and 70 inclusive.
+- Short confirmation requires Wilder RSI(14) between 30 and 48 inclusive.
+- Current completed-candle volume must be at least 1.20 times the average volume of the previous 20 completed candles. The signal candle is excluded from this volume baseline.
+- The historical simulator enters at the next candle open. Short entries remain disabled for crypto Spot; a bearish signal can still close an existing long position.
+
+### Exits and limitations
+
+The shared paper backtester applies the existing ATR-based initial stop (1.5×), target (2.25×) and trailing stop (1.2×), plus exit on an opposite confirmed crossover signal. Stop-first is assumed when stop and target are both touched in one candle. Fees, spread and slippage are modeled as explicit assumptions.
+
+This is a trend-following crossover, not a guarantee of profit. Crossovers can lag and whipsaw in sideways markets. RSI and volume filters can reduce some low-quality entries but can also remove valid moves or create a small trade sample. Crypto OHLCV volume is exchange-specific; public FX volume may be tick volume, may be missing, and is not centralized traded volume. A 30-day result is only an initial research screen, not proof of a durable edge.
+
+Run the 30-day 5-minute paper simulation with:
+
+    python scripts/backtest_30d.py --days 30 --strategy ema59_200_rsi_volume --symbols BTCUSDT,ETHUSDT,SOLUSDT --spread-bps 10
+
+The prior structure-breakout runner remains selectable with --strategy three_swing_structure_breakout.
