@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from typing import ClassVar
 
 import httpx
 
@@ -11,12 +12,12 @@ class YahooCryptoPublic:
     """
 
     CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
-    TICKERS = {
+    TICKERS: ClassVar[dict[str, str]] = {
         "BTCUSDT": "BTC-USD",
         "ETHUSDT": "ETH-USD",
         "SOLUSDT": "SOL-USD",
     }
-    INTERVALS = {"1": "1m", "5": "5m", "15": "15m", "30": "30m",
+    INTERVALS: ClassVar[dict[str, str]] = {"1": "1m", "5": "5m", "15": "15m", "30": "30m",
                  "60": "60m", "240": "60m", "D": "1d", "W": "1wk"}
 
     async def candles_range(self, symbol, interval="15", start=None, end=None):
