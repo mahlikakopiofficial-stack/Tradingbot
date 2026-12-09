@@ -80,7 +80,7 @@ def test_volume_must_be_above_the_previous_twenty_candle_average():
 
 def test_rsi_band_is_a_required_crossover_filter():
     rows = make_candles()
-    strategy = Ema59_200RsiVolumeStrategy(long_rsi_min=64.0, long_rsi_max=70.0)
+    strategy = Ema59_200RsiVolumeStrategy(long_rsi_min=68.0, long_rsi_max=70.0)
     result = strategy.evaluate(rows)
 
     assert result["indicators"]["crossed_up"] is True
