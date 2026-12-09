@@ -63,12 +63,12 @@ def sweep_candles(direction):
     rows = []
     for index in range(100):
         if direction == "long":
-            pivot = index % 10 == 5
-            high, low = (100.8, 99.0) if pivot else (101.5, 99.5)
+            is_pivot = index % 10 == 5
+            high, low = (100.8, 99.0) if is_pivot else (101.5, 99.5)
             open_price, close = 100.0, 100.1
         else:
-            pivot = index % 10 == 5
-            high, low = (101.5, 99.2) if pivot else (101.0, 99.0)
+            is_pivot = index % 10 == 5
+            high, low = (101.5, 99.2) if is_pivot else (101.0, 99.0)
             open_price, close = 100.5, 100.4
         rows.append({
             "timestamp": f"2026-02-{1 + index // 24:02d}T{index % 24:02d}:00:00Z",
