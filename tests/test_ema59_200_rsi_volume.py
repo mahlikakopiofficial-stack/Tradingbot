@@ -20,8 +20,13 @@ def make_candles(direction="bull", count=357, spike_volume=True):
     start = datetime(2026, 1, 1, tzinfo=UTC)
     for index in range(count):
         if index:
-            pattern = initial_pattern if index < 260 else reversal_pattern
-            price += pattern[(index - 1) % len(pattern)]
+            if index < 260:
+                pattern = initial_pattern
+                pattern_index = index - 1
+            else:
+                pattern = reversal_pattern
+                pattern_index = index - 260
+            price += pattern[pattern_index % len(pattern)]
         open_price = rows[-1]["close"] if rows else price
         close = price
         volume = 150.0 if spike_volume and index == 356 else 100.0
