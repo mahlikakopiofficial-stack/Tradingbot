@@ -263,7 +263,7 @@ async def backtest(payload: dict):
     try:
         allow_short = payload.get("allow_short", False)
         if not isinstance(allow_short, bool):
-            raise ValueError("allow_short must be a boolean.")
+            raise TypeError("allow_short must be a boolean.")
         return _run_backtest(payload.get("candles"), allow_short=allow_short)
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
