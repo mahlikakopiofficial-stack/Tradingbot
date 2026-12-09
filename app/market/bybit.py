@@ -105,7 +105,7 @@ class BybitPublic:
                     start_value = int(row[0])
                     page_starts.append(start_value)
                     candle_start = datetime.fromtimestamp(start_value / 1000, tz=UTC)
-                    if start_value < start_ms or start_value > end_ms:
+                    if start_value < start_ms or start_value > min(end_ms, cursor_end):
                         continue
                     if self._interval_end(candle_start, interval) > now:
                         continue
