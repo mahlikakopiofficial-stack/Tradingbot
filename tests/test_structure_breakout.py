@@ -69,7 +69,9 @@ def test_three_confirmed_higher_highs_and_lows_breakout_generates_long_signal():
     rows[-1]["low"] = 105.7
     rows[-1]["volume"] = 200.0
 
-    result = StructureBreakoutStrategy().evaluate(rows)
+    strategy = StructureBreakoutStrategy()
+    for end in range(220, len(rows) + 1):
+        result = strategy.evaluate(rows[:end])
 
     assert result["action"] == "buy"
     assert result["entry_allowed"] is True
