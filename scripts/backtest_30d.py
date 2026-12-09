@@ -81,7 +81,7 @@ async def _run(days, symbols, spread_bps):
         "generated_at": datetime.now(UTC).isoformat(),
         "paper_only": True,
         "strategy": "ema50_vwap_crossover",
-        "timeframe": "15m",
+        "timeframe": "5m",
         "days": days,
         "initial_equity_per_symbol_usd": settings.initial_equity,
         "symbols": results,
