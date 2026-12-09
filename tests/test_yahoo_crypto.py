@@ -84,3 +84,14 @@ async def test_yahoo_crypto_rejects_unknown_symbol():
             start=datetime(2024, 1, 1, tzinfo=UTC),
             end=datetime(2024, 1, 2, tzinfo=UTC),
         )
+
+
+@pytest.mark.asyncio
+async def test_yahoo_crypto_does_not_mislabel_hourly_data_as_four_hour():
+    with pytest.raises(ValueError, match="Unsupported Yahoo crypto interval"):
+        await yahoo_crypto.YahooCryptoPublic().candles_range(
+            "BTCUSDT",
+            interval="240",
+            start=datetime(2024, 1, 1, tzinfo=UTC),
+            end=datetime(2024, 1, 2, tzinfo=UTC),
+        )
