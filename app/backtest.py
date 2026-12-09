@@ -1,7 +1,7 @@
 from math import isfinite
 
-from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
 from app.strategies.structure_breakout import StructureBreakoutStrategy
+from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
 
 
 SUPPORTED_STRATEGIES = {
