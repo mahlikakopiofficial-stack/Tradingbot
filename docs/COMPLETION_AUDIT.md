@@ -93,3 +93,6 @@ Run `scripts/setup_windows.ps1`, then `scripts/verify_windows.ps1`, and inspect 
 - Yahoo FX volume can be absent or tick volume and is not centralized traded volume. Four-hour FX candles are aggregated from hourly bars. External availability, rate limits and freshness require target-machine verification.
 - The 15m series remains the primary strategy input. Other timeframes are collected and exposed through `/api/timeframes`; multi-timeframe confirmation logic is a later research stage, not claimed as implemented.
 - Windows setup enforces the isolated DB path, $1,000 profile, public FX provider and selected timeframe list while keeping automatic entries disabled.
+
+
+- The current public Yahoo FX adapter supplies indicative last-price quotes without a verifiable bid/ask. FX is therefore monitor/history/backtest-only in this profile: dashboard signals are marked entry-ineligible and the paper broker rejects FX orders until a read-only source with real bid/ask quotes is configured.
