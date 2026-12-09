@@ -22,82 +22,56 @@ async def _run(days, symbols, spread_bps):
     settings = get_settings()
     adapter = YahooCryptoPublic()
     start, end = _range(days)
-    expected_step = 5 * 60
+    step = 5 * 60
     results = {}
     for symbol in symbols:
-        candles = await adapter.candles_range(
-            symbol=symbol, interval="5", start=start, end=end
-        )
-        timestamps = [
-            datetime.fromisoformat(item["timestamp"].replace("Z", "+00:00"))
-            for item in candles
-        ]
+        candles = await adapter.candles_range(symbol=symbol, interval="5", start=start, end=end)
+        timestamps = [datetime.fromisoformat(x["timestamp"].replace("Z", "+00:00")) for x in candles]
         gaps = [
-            {
-                "after": timestamps[index - 1].isoformat(),
-                "before": timestamps[index].isoformat(),
-                "minutes": int((timestamps[index] - timestamps[index - 1]).total_seconds() / 60),
-            }
-            for index in range(1, len(timestamps))
-            if (timestamps[index] - timestamps[index - 1]).total_seconds() != expected_step
+            {"after": timestamps[i-1].isoformat(), "before": timestamps[i].isoformat(),
+             "minutes": int((timestamps[i] - timestamps[i-1]).total_seconds() / 60)}
+            for i in range(1, len(timestamps))
+            if (timestamps[i] - timestamps[i-1]).total_seconds() != step
         ]
-        expected_bars = days * 24 * 12
-        if (
-            len(candles) != expected_bars
-            or gaps
-            or timestamps[0] != start
-            or timestamps[-1] != end
-        ):
+        expected = days * 24 * 12
+        if len(candles) != expected or gaps or timestamps[0] != start or timestamps[-1] != end:
             raise RuntimeError(
-                f"{symbol}: refusing an incomplete backtest; "
-                f"expected {expected_bars} bars, received {len(candles)}, "
-                f"gaps={len(gaps)}."
+                f"{symbol}: refusing incomplete backtest; expected {expected} bars, "
+                f"received {len(candles)}, gaps={len(gaps)}."
             )
         report = run_backtest(
-            candles,
-            initial_equity=settings.initial_equity,
+            candles, initial_equity=settings.initial_equity,
             risk_per_trade=settings.risk_per_trade,
             max_position_notional=settings.max_position_notional,
-            fee_bps=settings.taker_fee_bps,
-            slippage_bps=settings.sim_slippage_bps,
-            spread_bps=spread_bps,
-            stop_atr_multiple=settings.stop_atr_multiple,
+            fee_bps=settings.taker_fee_bps, slippage_bps=settings.sim_slippage_bps,
+            spread_bps=spread_bps, stop_atr_multiple=settings.stop_atr_multiple,
             target_atr_multiple=settings.target_atr_multiple,
-            trailing_atr_multiple=settings.trailing_atr_multiple,
-            allow_short=False,
+            trailing_atr_multiple=settings.trailing_atr_multiple, allow_short=False,
         )
         report.update({
-            "symbol": symbol,
-            "timeframe": "5m",
-            "requested_days": days,
-            "data_start": timestamps[0].isoformat(),
-            "data_end": timestamps[-1].isoformat(),
+            "symbol": symbol, "timeframe": "5m", "requested_days": days,
+            "data_start": timestamps[0].isoformat(), "data_end": timestamps[-1].isoformat(),
             "missing_candle_gaps": len(gaps),
             "data_source": "Yahoo Finance public crypto OHLCV (USD-quoted proxy)",
             "spread_assumption_bps": spread_bps,
         })
         results[symbol] = report
     return {
-        "generated_at": datetime.now(UTC).isoformat(),
-        "paper_only": True,
-        "strategy": "ema50_vwap_crossover",
-        "timeframe": "5m",
-        "days": days,
-        "initial_equity_per_symbol_usd": settings.initial_equity,
+        "generated_at": datetime.now(UTC).isoformat(), "paper_only": True,
+        "strategy": "three_swing_structure_breakout", "timeframe": "5m",
+        "days": days, "initial_equity_per_symbol_usd": settings.initial_equity,
         "symbols": results,
         "note": (
-            "Independent per-symbol simulations; not a combined portfolio. "
+            "Independent per-symbol paper simulations; not a combined portfolio. "
             "Yahoo USD-quoted prices are a cross-venue proxy, not Bybit execution prices. "
-            "Spread, fees and slippage are assumptions. Results are historical "
-            "simulation only and do not predict future performance."
+            "Spread, fees and slippage are assumptions. Historical simulation does not "
+            "predict future performance or prove a durable edge."
         ),
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Run a paper-only Yahoo Finance crypto 5m historical backtest."
-    )
+    parser = argparse.ArgumentParser(description="Paper-only 5m structure breakout backtest.")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
     parser.add_argument("--spread-bps", type=float, default=10.0)
@@ -105,12 +79,11 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.days <= 365:
         parser.error("--days must be between 1 and 365")
-    symbols = [part.strip().upper() for part in args.symbols.split(",") if part.strip()]
+    symbols = [p.strip().upper() for p in args.symbols.split(",") if p.strip()]
     if not symbols:
         parser.error("At least one symbol is required.")
     if args.spread_bps < 0 or args.spread_bps > 500:
         parser.error("--spread-bps must be between 0 and 500")
-
     report = asyncio.run(_run(args.days, symbols, args.spread_bps))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -118,10 +91,8 @@ def main():
     for symbol, result in report["symbols"].items():
         print(
             f"{symbol}: bars={result['bars']} trades={result['trade_count']} "
-            f"net_pnl={result['net_pnl']:.2f} USD "
-            f"return={result['total_return_pct']:.4f}% "
-            f"win_rate={result['win_rate_pct']:.2f}% "
-            f"max_drawdown={result['max_drawdown_pct']:.4f}% "
+            f"net_pnl={result['net_pnl']:.2f} USD return={result['total_return_pct']:.4f}% "
+            f"win_rate={result['win_rate_pct']:.2f}% max_drawdown={result['max_drawdown_pct']:.4f}% "
             f"profit_factor={result['profit_factor']}"
         )
     print(f"Saved report: {output.resolve()}")
