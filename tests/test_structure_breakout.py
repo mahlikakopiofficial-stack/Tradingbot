@@ -63,8 +63,6 @@ def test_three_confirmed_higher_highs_and_lows_breakout_generates_long_signal():
             neighbor_price = 100.0 + neighbor * 0.01
             rows[neighbor]["low"] = max(rows[neighbor]["low"], neighbor_price + 0.15)
 
-    rows[-2]["close"] = 102.0
-    rows[-2]["high"] = max(rows[-2]["high"], 102.1)
     rows[-1]["open"] = 105.8
     rows[-1]["close"] = 106.0
     rows[-1]["high"] = 106.2
