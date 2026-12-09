@@ -14,9 +14,6 @@ class PaperBroker:
         self.cfg = get_settings()
         state = load_runtime_state("paper_broker", {}) or {}
         self.cash = float(state.get("cash", self.cfg.initial_equity))
-        # Namespace positions by asset class so identical tickers in crypto
-        # and FX cannot overwrite or net against one another. Migrate older
-        # symbol-only state using the asset_class stored in each position.
         self.positions = {}
         for old_key, position in (state.get("positions", {}) or {}).items():
             asset_class = position.get("asset_class", "crypto")
@@ -34,6 +31,9 @@ class PaperBroker:
                     position["quote_to_account"] = 1.0 / mark
             position.setdefault("entry_conversion", position.get("quote_to_account", 1.0))
         self.pending_orders = load_runtime_state("paper_pending_orders", []) or []
+        if not state:
+            # Seed the isolated account exactly once; later restarts load persisted cash.
+            self._persist(record_equity=True)
 
     @staticmethod
     def _conversion(snapshot):
@@ -76,9 +76,7 @@ class PaperBroker:
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
             return False
-        position = self.positions.get(
-            self.position_key(snapshot.asset_class, snapshot.symbol)
-        )
+        position = self.positions.get(self.position_key(snapshot.asset_class, snapshot.symbol))
         if position:
             try:
                 position["quote_to_account"] = self._conversion(snapshot)
@@ -97,7 +95,6 @@ class PaperBroker:
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5:
             raise ValueError("Market data is stale or timestamp is invalid")
-
         if request.asset_class != snapshot.asset_class or request.symbol.upper() != snapshot.symbol.upper():
             raise ValueError("Order and market snapshot instrument do not match")
         conversion = self._conversion(snapshot)
@@ -105,11 +102,10 @@ class PaperBroker:
         if mark is None or mark <= 0:
             mark = snapshot.mid
         position_key = self.position_key(request.asset_class, request.symbol)
-        old = self.positions.get(
-            position_key,
-            {"quantity": 0.0, "average_price": 0.0, "mark_price": mark,
-             "entry_fee_remaining": 0.0},
-        )
+        old = self.positions.get(position_key, {
+            "quantity": 0.0, "average_price": 0.0, "mark_price": mark,
+            "entry_fee_remaining": 0.0,
+        })
         signed = request.quantity * (1 if request.side == "buy" else -1)
         old_quantity = float(old["quantity"])
         new_quantity = old_quantity + signed
@@ -119,21 +115,11 @@ class PaperBroker:
         entry_conversion = float(old.get("entry_conversion") or old_conversion)
         old_notional = abs(old_quantity * float(old.get("mark_price", mark)) * old_conversion)
         projected_notional = abs(new_quantity * mark * conversion)
-
-        # Any increase in exposure, including crossing through zero into a
-        # new opposite-side position, is checked as a fresh position.
-        increases_exposure = (
-            new_quantity != 0
-            and (
-                old_quantity == 0
-                or old_quantity * new_quantity < 0
-                or abs(new_quantity) > abs(old_quantity)
-            )
+        increases_exposure = new_quantity != 0 and (
+            old_quantity == 0 or old_quantity * new_quantity < 0
+            or abs(new_quantity) > abs(old_quantity)
         )
         if increases_exposure:
-            # Count each instrument once across open positions and unfilled
-            # resting limits. Adding to an existing instrument uses its slot;
-            # reducing or closing exposure never consumes a new slot.
             active_keys = {
                 self.position_key(position.get("asset_class", "crypto"), position.get("symbol", ""))
                 for position in self.positions.values()
@@ -149,15 +135,11 @@ class PaperBroker:
                 raise ValueError("Maximum open paper positions reached.")
             portfolio_without_symbol = max(0.0, self.gross() - old_notional)
             approved, message = self.risk.check(
-                projected_notional,
-                self.equity(),
-                portfolio_without_symbol,
-                projected_position=projected_notional,
-                stale=False,
+                projected_notional, self.equity(), portfolio_without_symbol,
+                projected_position=projected_notional, stale=False,
             )
             if not approved:
                 raise ValueError(message)
-
         if fill_price_override is not None:
             fill = float(fill_price_override)
             if fill <= 0:
@@ -188,12 +170,8 @@ class PaperBroker:
         else:
             slippage = self.cfg.sim_slippage_bps / 10000
             fill = mark * (1 + slippage if request.side == "buy" else 1 - slippage)
-
-        fee_rate = (
-            self.cfg.maker_fee_bps if request.post_only else self.cfg.taker_fee_bps
-        ) / 10000
+        fee_rate = (self.cfg.maker_fee_bps if request.post_only else self.cfg.taker_fee_bps) / 10000
         fee = request.quantity * fill * conversion * fee_rate
-
         realized_delta = 0.0
         remaining_entry_fee = float(old.get("entry_fee_remaining", 0.0))
         if old_quantity * signed < 0:
@@ -204,61 +182,39 @@ class PaperBroker:
             gross_pnl = closed_quantity * (fill * conversion - old["average_price"] * entry_conversion) * (1 if old_quantity > 0 else -1)
             realized_delta = gross_pnl - allocated_entry_fee - exit_fee
             remaining_entry_fee -= allocated_entry_fee
-
         self.realized += realized_delta
         if abs(new_quantity) < 1e-12:
             self.positions.pop(position_key, None)
         elif old_quantity * signed > 0:
             total_quantity = abs(old_quantity) + abs(signed)
-            average = (
-                abs(old_quantity) * old["average_price"] + abs(signed) * fill
-            ) / total_quantity
+            average = (abs(old_quantity) * old["average_price"] + abs(signed) * fill) / total_quantity
             self.positions[position_key] = {
-                "symbol": request.symbol,
-                "asset_class": request.asset_class,
-                "quantity": new_quantity,
-                "average_price": average,
-                "mark_price": snapshot.mid,
-                "entry_fee_remaining": remaining_entry_fee + fee,
+                "symbol": request.symbol, "asset_class": request.asset_class,
+                "quantity": new_quantity, "average_price": average,
+                "mark_price": snapshot.mid, "entry_fee_remaining": remaining_entry_fee + fee,
                 "quote_to_account": conversion,
                 "entry_conversion": (abs(old_quantity) * entry_conversion + abs(signed) * conversion) / total_quantity,
             }
         elif old_quantity * signed < 0 and abs(old_quantity) > abs(signed):
             self.positions[position_key] = {
-                **old,
-                "quantity": new_quantity,
-                "mark_price": snapshot.mid,
-                "entry_fee_remaining": remaining_entry_fee,
-                "quote_to_account": conversion,
+                **old, "quantity": new_quantity, "mark_price": snapshot.mid,
+                "entry_fee_remaining": remaining_entry_fee, "quote_to_account": conversion,
             }
         else:
-            # Flat-to-open or reversal: only the unallocated fee belongs to
-            # the newly opened residual position.
             residual_fee = fee * (abs(new_quantity) / abs(signed))
             self.positions[position_key] = {
-                "symbol": request.symbol,
-                "asset_class": request.asset_class,
-                "quantity": new_quantity,
-                "average_price": fill,
-                "mark_price": snapshot.mid,
-                "entry_fee_remaining": residual_fee,
-                "quote_to_account": conversion,
-                "entry_conversion": conversion,
+                "symbol": request.symbol, "asset_class": request.asset_class,
+                "quantity": new_quantity, "average_price": fill,
+                "mark_price": snapshot.mid, "entry_fee_remaining": residual_fee,
+                "quote_to_account": conversion, "entry_conversion": conversion,
             }
-
         self.cash -= signed * fill * conversion + fee
         order = {
-            "id": str(uuid4()),
-            "symbol": request.symbol,
-            "asset_class": request.asset_class,
-            "side": request.side,
-            "quantity": request.quantity,
-            "order_type": request.order_type,
-            "status": "filled",
-            "fill_price": fill,
-            "fee": fee,
-            "quote_to_account": conversion,
-            "created_at": datetime.now(UTC).isoformat(),
+            "id": str(uuid4()), "symbol": request.symbol,
+            "asset_class": request.asset_class, "side": request.side,
+            "quantity": request.quantity, "order_type": request.order_type,
+            "status": "filled", "fill_price": fill, "fee": fee,
+            "quote_to_account": conversion, "created_at": datetime.now(UTC).isoformat(),
             "reason": reason,
         }
         save_order(order)
@@ -266,24 +222,17 @@ class PaperBroker:
         return order
 
     def close_position(self, snapshot, reason):
-        position = self.positions.get(
-            self.position_key(snapshot.asset_class, snapshot.symbol)
-        )
+        position = self.positions.get(self.position_key(snapshot.asset_class, snapshot.symbol))
         if not position:
             raise ValueError("No open position")
         from app.models import PaperOrderRequest
-
         side = "sell" if position["quantity"] > 0 else "buy"
         request = PaperOrderRequest(
-            symbol=snapshot.symbol,
-            asset_class=position["asset_class"],
-            side=side,
-            quantity=abs(position["quantity"]),
-            mode="paper",
+            symbol=snapshot.symbol, asset_class=position["asset_class"],
+            side=side, quantity=abs(position["quantity"]), mode="paper",
         )
         return self.submit(request, snapshot, reason=reason)
 
-    
     def cancel_order(self, order_id):
         for index, order in enumerate(self.pending_orders):
             if order["id"] == order_id:
@@ -296,7 +245,6 @@ class PaperBroker:
         raise ValueError("No open paper order with that id")
 
     def process_pending(self, snapshot):
-        """Process resting paper limits using conservative displayed-depth participation."""
         age = (datetime.now(UTC) - snapshot.timestamp).total_seconds()
         if age > 20 or age < -5 or not snapshot.mid or snapshot.mid <= 0:
             return []
@@ -328,7 +276,7 @@ class PaperBroker:
             from app.models import PaperOrderRequest
             request = PaperOrderRequest(
                 symbol=order["symbol"], asset_class=order["asset_class"],
-                side=order["side"], quantity=quantity, post_only=True, mode="paper"
+                side=order["side"], quantity=quantity, post_only=True, mode="paper",
             )
             try:
                 fill = self.submit(request, snapshot, reason="resting_limit_fill",
