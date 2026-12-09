@@ -59,9 +59,9 @@ def _true_atr(candles, end_index, period=14):
 
 def run_backtest(
     candles,
-    initial_equity=10000.0,
+    initial_equity=1000.0,
     risk_per_trade=0.0025,
-    max_position_notional=1000.0,
+    max_position_notional=250.0,
     fee_bps=6.0,
     slippage_bps=2.0,
     stop_atr_multiple=1.5,
