@@ -10,6 +10,10 @@ from app.market.yahoo_crypto import YahooCryptoPublic
 
 
 def _range(days, interval_minutes=5):
+    if not isinstance(days, int) or not 1 <= days <= 60:
+        raise ValueError("days must be an integer between 1 and 60 for Yahoo 5m history.")
+    if not isinstance(interval_minutes, int) or interval_minutes <= 0:
+        raise ValueError("interval_minutes must be a positive integer.")
     now_seconds = int(datetime.now(UTC).timestamp())
     step = interval_minutes * 60
     last_completed_start = (now_seconds // step) * step - step
@@ -18,7 +22,43 @@ def _range(days, interval_minutes=5):
     return start, end
 
 
+def _validate_window(symbol, candles, start, end, expected, step_seconds=300):
+    if not candles:
+        raise RuntimeError(f"{symbol}: Yahoo Finance returned no candles; refusing to backtest.")
+    timestamps = []
+    for index, candle in enumerate(candles):
+        try:
+            stamp = datetime.fromisoformat(candle["timestamp"].replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            raise RuntimeError(f"{symbol}: candle {index} has an invalid timestamp.") from exc
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise RuntimeError(f"{symbol}: candle {index} timestamp is not timezone-aware.")
+        timestamps.append(stamp.astimezone(UTC))
+    if any(current <= previous for previous, current in zip(timestamps, timestamps[1:])):
+        raise RuntimeError(f"{symbol}: candle timestamps are duplicated or out of order.")
+    gaps = [
+        {"after": timestamps[i - 1].isoformat(), "before": timestamps[i].isoformat(),
+         "minutes": int((timestamps[i] - timestamps[i - 1]).total_seconds() / 60)}
+        for i in range(1, len(timestamps))
+        if (timestamps[i] - timestamps[i - 1]).total_seconds() != step_seconds
+    ]
+    if len(candles) != expected or gaps or timestamps[0] != start or timestamps[-1] != end:
+        raise RuntimeError(
+            f"{symbol}: refusing incomplete backtest; expected {expected} bars, "
+            f"received {len(candles)}, gaps={len(gaps)}, "
+            f"first={timestamps[0].isoformat()}, last={timestamps[-1].isoformat()}."
+        )
+    return timestamps, gaps
+
+
 async def _run(days, symbols, spread_bps):
+    if not 1 <= days <= 60:
+        raise ValueError("days must be between 1 and 60 for Yahoo Finance 5m history.")
+    if not symbols or any(not isinstance(s, str) or not s.strip() for s in symbols):
+        raise ValueError("At least one non-empty symbol is required.")
+    symbols = list(dict.fromkeys(symbol.strip().upper() for symbol in symbols))
+    if not 0 <= spread_bps <= 500:
+        raise ValueError("spread_bps must be between 0 and 500.")
     settings = get_settings()
     adapter = YahooCryptoPublic()
     start, end = _range(days)
@@ -26,19 +66,8 @@ async def _run(days, symbols, spread_bps):
     results = {}
     for symbol in symbols:
         candles = await adapter.candles_range(symbol=symbol, interval="5", start=start, end=end)
-        timestamps = [datetime.fromisoformat(x["timestamp"].replace("Z", "+00:00")) for x in candles]
-        gaps = [
-            {"after": timestamps[i-1].isoformat(), "before": timestamps[i].isoformat(),
-             "minutes": int((timestamps[i] - timestamps[i-1]).total_seconds() / 60)}
-            for i in range(1, len(timestamps))
-            if (timestamps[i] - timestamps[i-1]).total_seconds() != step
-        ]
         expected = days * 24 * 12
-        if len(candles) != expected or gaps or timestamps[0] != start or timestamps[-1] != end:
-            raise RuntimeError(
-                f"{symbol}: refusing incomplete backtest; expected {expected} bars, "
-                f"received {len(candles)}, gaps={len(gaps)}."
-            )
+        timestamps, gaps = _validate_window(symbol, candles, start, end, expected, step)
         report = run_backtest(
             candles, initial_equity=settings.initial_equity,
             risk_per_trade=settings.risk_per_trade,
