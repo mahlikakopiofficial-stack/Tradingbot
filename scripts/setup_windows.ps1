@@ -78,6 +78,6 @@ if ($LASTEXITCODE -ne 0) { throw "SQLite backup/restore verification failed." }
 
 Write-Host ""
 Write-Host "Local setup and automated checks passed."
-Write-Host "Safe configuration: HOST=127.0.0.1, PAPER_ONLY=true, AUTO_TRADE_ENABLED=false, FX_PROVIDER=manual."
+Write-Host "Safe configuration: HOST=127.0.0.1, PAPER_ONLY=true, AUTO_TRADE_ENABLED=false, INITIAL_EQUITY=1000, FX_PROVIDER=public."
 Write-Host "Start the dashboard with: .\scripts\start_windows.ps1"
 Write-Host "Do not expose this local dashboard to the internet or enter exchange trading keys."
