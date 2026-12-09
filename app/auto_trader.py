@@ -118,7 +118,7 @@ class AutoTrader:
                     "target": position["average_price"] + direction * atr * self.cfg.target_atr_multiple,
                 }
                 self.state[key] = state
-            atr = signal.get("indicators", {}).get("atr14_proxy")
+            atr = signal.get("indicators", {}).get("atr14")
             if atr:
                 trailing = mid - direction * atr * self.cfg.trailing_atr_multiple
                 state["stop"] = max(state["stop"], trailing) if direction > 0 else min(state["stop"], trailing)
