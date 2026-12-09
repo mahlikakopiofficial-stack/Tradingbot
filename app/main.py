@@ -226,19 +226,23 @@ async def paper_order(request: PaperOrderRequest):
         raise HTTPException(400, str(exc)) from exc
 
 
-def _run_backtest(candles):
+def _run_backtest(candles, allow_short=False):
     return run_backtest(
         candles, initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
         max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
         slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
         target_atr_multiple=cfg.target_atr_multiple,
         trailing_atr_multiple=cfg.trailing_atr_multiple,
+        allow_short=allow_short,
     )
 
 
 @app.post("/api/backtest/walk-forward")
 async def backtest_walk_forward(payload: dict):
     try:
+        allow_short = payload.get("allow_short", False)
+        if not isinstance(allow_short, bool):
+            raise ValueError("allow_short must be a boolean.")
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
@@ -248,6 +252,7 @@ async def backtest_walk_forward(payload: dict):
             slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
             target_atr_multiple=cfg.target_atr_multiple,
             trailing_atr_multiple=cfg.trailing_atr_multiple,
+            allow_short=allow_short,
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -256,7 +261,10 @@ async def backtest_walk_forward(payload: dict):
 @app.post("/api/backtest")
 async def backtest(payload: dict):
     try:
-        return _run_backtest(payload.get("candles"))
+        allow_short = payload.get("allow_short", False)
+        if not isinstance(allow_short, bool):
+            raise ValueError("allow_short must be a boolean.")
+        return _run_backtest(payload.get("candles"), allow_short=allow_short)
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -279,7 +287,7 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
 async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
     try:
         candles = await market.fx.candles(symbol.upper(), timeframe, limit)
-        result = _run_backtest(candles)
+        result = _run_backtest(candles, allow_short=True)
         result.update({"source": "MetaTrader 5 read-only historical rates",
                        "symbol": symbol.upper(), "timeframe": timeframe.upper()})
         return result
