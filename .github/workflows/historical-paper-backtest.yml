@@ -20,6 +20,14 @@ on:
         description: "Assumed full quoted spread in basis points"
         required: true
         default: "10"
+      strategy:
+        description: "Paper strategy to evaluate"
+        required: true
+        type: choice
+        options:
+          - ema59_200_rsi_volume
+          - three_swing_structure_breakout
+        default: ema59_200_rsi_volume
 permissions:
   contents: read
 jobs:
@@ -52,10 +60,12 @@ jobs:
         env:
           DAYS: ${{ github.event.inputs.days || '30' }}
           SPREAD_BPS: ${{ github.event.inputs.spread_bps || '10' }}
+          STRATEGY: ${{ github.event.inputs.strategy || 'ema59_200_rsi_volume' }}
         run: |
           python scripts/backtest_30d.py \
             --days "$DAYS" \
             --spread-bps "$SPREAD_BPS" \
+            --strategy "$STRATEGY" \
             --output reports/backtest-30d.json
       - name: Upload historical report
         if: always()

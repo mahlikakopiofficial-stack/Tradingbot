@@ -1,6 +1,19 @@
 from math import isfinite
 
-from app.strategies.structure_breakout import StructureBreakoutStrategy
+SUPPORTED_STRATEGIES = (
+    "three_swing_structure_breakout",
+    "ema59_200_rsi_volume",
+)
+
+
+def _build_strategy(strategy_name):
+    if strategy_name == "ema59_200_rsi_volume":
+        from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
+
+        return Ema59_200RsiVolumeStrategy()
+    from app.strategies.structure_breakout import StructureBreakoutStrategy
+
+    return StructureBreakoutStrategy()
 
 
 def _validate_candles(candles):
@@ -53,8 +66,8 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
                  max_position_notional=250.0, fee_bps=6.0, slippage_bps=2.0,
                  spread_bps=10.0, stop_atr_multiple=1.5,
                  target_atr_multiple=2.25, trailing_atr_multiple=1.2,
-                 allow_short=False):
-    """Paper-only simulation of confirmed HH/HL and LL/LH swing breakouts."""
+                 allow_short=False, strategy_name="three_swing_structure_breakout"):
+    """Run a paper-only OHLCV backtest with next-candle execution and modeled costs."""
     data = _validate_candles(candles)
     params = (initial_equity, risk_per_trade, max_position_notional, fee_bps,
               slippage_bps, spread_bps, stop_atr_multiple,
@@ -71,8 +84,11 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
         raise ValueError("Fees/slippage cannot be negative and ATR multiples must be positive.")
     if not isinstance(allow_short, bool):
         raise TypeError("allow_short must be a boolean.")
+    if strategy_name not in SUPPORTED_STRATEGIES:
+        choices = ", ".join(sorted(SUPPORTED_STRATEGIES))
+        raise ValueError(f"Unsupported strategy_name. Choose one of: {choices}.")
 
-    strategy = StructureBreakoutStrategy()
+    strategy = _build_strategy(strategy_name)
     equity, peak, max_drawdown = float(initial_equity), float(initial_equity), 0.0
     trades, curve, position = [], [{"timestamp": data[0]["timestamp"], "equity": float(initial_equity)}], None
 
@@ -169,9 +185,25 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
     gross_profit = sum(t["net_pnl"] for t in wins)
     gross_loss = abs(sum(t["net_pnl"] for t in losses))
     final_equity = equity
+    limitations = (
+        [
+            "Yahoo USD-quoted OHLCV is a cross-venue proxy, not Bybit execution data.",
+            "EMA values use completed candle closes; crossover signals are not intrabar.",
+            "RSI uses Wilder smoothing; volume is compared with the prior 20-candle mean.",
+            "FX volume may be tick volume or absent and is not centralized traded volume.",
+            "Results are historical paper simulations and do not establish a future edge.",
+        ]
+        if strategy_name == "ema59_200_rsi_volume"
+        else [
+            "Yahoo USD-quoted OHLCV is a cross-venue proxy, not Bybit execution data.",
+            "Swing levels are candle-derived pivots, not order-book liquidity.",
+            "Pivots require two right-side completed candles before confirmation.",
+            "Results are historical paper simulations and do not establish a future edge.",
+        ]
+    )
     return {
         "mode": "historical_paper_backtest", "paper_only": True,
-        "strategy": "three_swing_structure_breakout", "allow_short": allow_short,
+        "strategy": strategy_name, "allow_short": allow_short,
         "bars": len(data), "initial_equity": round(initial_equity, 2),
         "final_equity": round(final_equity, 2),
         "net_pnl": round(final_equity - initial_equity, 2),
@@ -184,11 +216,5 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
         "spread_assumption_bps": round(float(spread_bps), 4),
         "fee_assumption_bps_per_side": round(float(fee_bps), 4),
         "slippage_assumption_bps_per_side": round(float(slippage_bps), 4),
-        "trades": trades, "equity_curve": curve,
-        "limitations": [
-            "Yahoo USD-quoted OHLCV is a cross-venue proxy, not Bybit execution data.",
-            "Swing levels are candle-derived pivots, not order-book liquidity.",
-            "Pivots require two right-side completed candles before confirmation.",
-            "Results are historical paper simulations and do not establish a future edge.",
-        ],
+        "trades": trades, "equity_curve": curve, "limitations": limitations,
     }

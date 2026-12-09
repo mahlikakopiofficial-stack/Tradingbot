@@ -99,3 +99,23 @@ The run used 2,880 completed 15-minute candles per symbol from Yahoo Finance's p
 - Volume Profile is estimated by distributing each candle's reported volume evenly across its high-low range; it is not true trade-level volume-at-price.
 - VWAP uses the crypto UTC calendar day as its reset session. Different session anchors may change results.
 - A 30-day test is a small sample. Longer, untouched out-of-sample and walk-forward tests are needed before drawing broader conclusions.
+
+
+## EMA59/EMA200 + RSI + volume strategy (new paper research candidate)
+
+The candidate uses a fresh EMA59/EMA200 cross on a completed 5-minute candle, Wilder RSI(14) confirmation, and signal-candle volume at least 1.20× the previous 20-candle mean. Long RSI band: 52–70. Short RSI band: 30–48. Entries are simulated at the next candle open. Crypto Spot runs remain long-only; an opposite bearish signal may close an existing long. The existing 1.5× ATR stop, 2.25× ATR target, 1.2× ATR trailing stop, modeled costs and stop-first assumption are retained.
+
+The new historical workflow runs this candidate on the same 30-day BTC-USD, ETH-USD and SOL-USD Yahoo public 5-minute proxy data, with $1,000 independent paper equity per symbol and the existing cost assumptions. The report must be reviewed for trade count, net return after costs, drawdown and profit factor. No profitability claim should be made from a single 30-day sample. The dashboard's active Volume Profile + Liquidity Sweep strategy and the three-swing structure-breakout baseline remain separate and unchanged.
+
+
+### Observed 30-day EMA59/EMA200 paper results — 2026-12-09
+
+The final validated 30-day run used 8,640 completed 5-minute candles per symbol from Yahoo Finance public USD-quoted crypto OHLCV. Each symbol was an independent $1,000 paper simulation. Assumed costs: 10 bps full spread, 6 bps fee per side and 2 bps slippage per side.
+
+| Symbol proxy | Trades | Net P&L | Return | Win rate | Max drawdown | Profit factor |
+|---|---:|---:|---:|---:|---:|---:|
+| BTC-USD (BTCUSDT label) | 4 | -$3.68 | -0.3679% | 0.00% | 0.3679% | 0.0000 |
+| ETH-USD (ETHUSDT label) | 5 | -$2.31 | -0.2309% | 20.00% | 0.2309% | 0.2529 |
+| SOL-USD (SOLUSDT label) | 3 | -$1.52 | -0.1518% | 33.33% | 0.2905% | 0.4783 |
+
+All three samples were negative after modeled costs, with only 3–5 trades per symbol. This sample does not demonstrate a positive edge and is far too small to infer reliable performance. Yahoo USD-quoted candles are cross-venue proxies rather than Bybit execution data; historical bid/ask spreads are unavailable and costs are assumptions. The candidate remains an unactivated research strategy. Do not interpret the result as a forecast or real-money recommendation.
