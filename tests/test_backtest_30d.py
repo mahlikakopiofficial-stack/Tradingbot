@@ -1,8 +1,12 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from runpy import run_path
 
 import pytest
 
-from scripts.backtest_30d import _range, _validate_window
+_runner = run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "backtest_30d.py"))
+_range = _runner["_range"]
+_validate_window = _runner["_validate_window"]
 
 
 def make_candles(start, count, step_seconds=300):
