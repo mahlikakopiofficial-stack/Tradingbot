@@ -5,7 +5,7 @@ from app.config import get_settings
 from app.db import load_runtime_state, save_runtime_state
 from app.models import PaperOrderRequest
 from app.portfolio import allocate_signal_budgets
-from app.strategies.ensemble import EnsembleStrategy
+from app.strategies.volume_liquidity import VolumeLiquidityStrategy
 
 
 class AutoTrader:
@@ -14,13 +14,14 @@ class AutoTrader:
     def __init__(self, broker):
         self.cfg = get_settings()
         self.broker = broker
-        self.strategy = EnsembleStrategy()
+        self.strategy = VolumeLiquidityStrategy(**self.cfg.strategy_parameters())
         saved = load_runtime_state("auto_trader", {}) or {}
         self.history = defaultdict(lambda: deque(maxlen=240))
         for key, values in saved.get("history", {}).items():
             self.history[key].extend(values[-240:])
         self.state = saved.get("state", {})
         self.last_seen = saved.get("last_seen", {})
+        self.last_entry_candle = saved.get("last_entry_candle", {})
         self.events = saved.get("events", [])[-100:]
         self.enabled = bool(self.cfg.auto_trade_enabled and self.cfg.paper_only)
 
@@ -29,6 +30,7 @@ class AutoTrader:
             "history": {key: list(values) for key, values in self.history.items()},
             "state": self.state,
             "last_seen": self.last_seen,
+            "last_entry_candle": self.last_entry_candle,
             "events": self.events[-100:],
         })
 
@@ -41,11 +43,16 @@ class AutoTrader:
         })
         self.events = self.events[:100]
 
-    def _portfolio_allocations(self, snapshots):
+    def _portfolio_allocations(self, snapshots, candles_by_key):
         candidates = []
         for snapshot in snapshots:
             key = f"{snapshot.asset_class}:{snapshot.symbol}"
-            signal = self.strategy.evaluate(list(self.history[key]), spread_bps=snapshot.spread_bps)
+            signal = self.strategy.evaluate(
+                candles_by_key.get(key, []), spread_bps=snapshot.spread_bps,
+                allow_short=snapshot.asset_class == "forex",
+            )
+            if not signal.get("ready") or not signal.get("entry_allowed", False):
+                continue
             candidates.append({
                 "symbol": snapshot.symbol,
                 "asset_class": snapshot.asset_class,
@@ -57,8 +64,9 @@ class AutoTrader:
             self.cfg.max_portfolio_risk_fraction, self.cfg.max_positions
         )
 
-    def process_batch(self, snapshots):
-        """Process a coherent market set so all entries share one portfolio budget."""
+    def process_batch(self, snapshots, candles_by_key=None):
+        """Process fresh quotes against completed candles with one portfolio risk budget."""
+        candles_by_key = candles_by_key or {}
         eligible = []
         for snapshot in snapshots:
             if not snapshot.mid or snapshot.mid <= 0:
@@ -74,23 +82,28 @@ class AutoTrader:
             self.history[key].append(float(snapshot.mid))
             eligible.append(snapshot)
 
-        allocations = self._portfolio_allocations(eligible)
+        allocations = self._portfolio_allocations(eligible, candles_by_key)
         by_key = {(item["asset_class"], item["symbol"]): item
                   for item in allocations["allocations"]}
         results = [self._process_snapshot(
-            snapshot, by_key.get((snapshot.asset_class, snapshot.symbol))
+            snapshot, by_key.get((snapshot.asset_class, snapshot.symbol)),
+            candles_by_key.get(f"{snapshot.asset_class}:{snapshot.symbol}", []),
         ) for snapshot in eligible]
         self._persist()
         return results
 
-    def process(self, snapshot):
-        return (self.process_batch([snapshot]) or [None])[0]
+    def process(self, snapshot, candles=None):
+        key = f"{snapshot.asset_class}:{snapshot.symbol}"
+        return (self.process_batch([snapshot], {key: candles or []}) or [None])[0]
 
-    def _process_snapshot(self, snapshot, allocation):
+    def _process_snapshot(self, snapshot, allocation, candles):
         if not self.enabled:
             return None
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
-        signal = self.strategy.evaluate(list(self.history[key]), snapshot.spread_bps)
+        signal = self.strategy.evaluate(
+            candles, spread_bps=snapshot.spread_bps,
+            allow_short=snapshot.asset_class == "forex",
+        )
         position = self.broker.positions.get(
             self.broker.position_key(snapshot.asset_class, snapshot.symbol)
         )
@@ -99,7 +112,7 @@ class AutoTrader:
             mid = snapshot.mid
             state = self.state.get(key)
             if not state:
-                atr = signal.get("indicators", {}).get("atr14_proxy") or mid * 0.001
+                atr = signal.get("indicators", {}).get("atr14") or mid * 0.001
                 state = {
                     "stop": position["average_price"] - direction * atr * self.cfg.stop_atr_multiple,
                     "target": position["average_price"] + direction * atr * self.cfg.target_atr_multiple,
@@ -126,9 +139,15 @@ class AutoTrader:
 
         if not signal["ready"] or signal["action"] not in ("buy", "sell"):
             return {"action": "hold", "signal": signal}
+        # For crypto Spot, "sell" is exit-only and cannot create a short.
+        if snapshot.asset_class == "crypto" and signal["action"] == "sell":
+            return {"action": "hold", "reason": "Spot-only crypto mode cannot open short positions"}
+        signal_timestamp = signal.get("indicators", {}).get("current_candle_timestamp")
+        if signal_timestamp and self.last_entry_candle.get(key) == signal_timestamp:
+            return {"action": "hold", "reason": "This completed signal candle was already processed"}
         if not allocation:
             return {"action": "hold", "reason": "No portfolio allocation for this signal"}
-        atr = signal["indicators"]["atr14_proxy"]
+        atr = signal["indicators"]["atr14"]
         distance = atr * self.cfg.stop_atr_multiple
         if distance <= 0:
             return None
@@ -151,7 +170,9 @@ class AutoTrader:
                 "stop": fill - direction * distance,
                 "target": fill + direction * atr * self.cfg.target_atr_multiple,
             }
-            self.event("entry", snapshot.symbol, "portfolio allocation approved")
+            if signal_timestamp:
+                self.last_entry_candle[key] = signal_timestamp
+            self.event("entry", snapshot.symbol, "volume-profile/liquidity confluence approved")
             return {"action": "entry", "order": order,
                     "stop": self.state[key]["stop"], "target": self.state[key]["target"]}
         except ValueError as exc:
