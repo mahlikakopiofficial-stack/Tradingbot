@@ -5,6 +5,7 @@ on:
     paths:
       - "app/backtest.py"
       - "app/market/bybit.py"
+      - "app/market/yahoo_crypto.py"
       - "app/strategies/**"
       - "scripts/backtest_30d.py"
       - "pyproject.toml"
