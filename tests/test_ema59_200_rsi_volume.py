@@ -4,18 +4,18 @@ from app.backtest import run_backtest
 from app.strategies.ema59_200_rsi_volume import Ema59_200RsiVolumeStrategy
 
 
-def make_candles(direction="bull", count=357, spike_volume=True):
+def make_candles(direction="bull", count=360, spike_volume=True):
     rows = []
     price = 100.0
     initial_pattern = (
-        [0.1, -0.1, -0.1, 0.1, -0.1]
+        [-0.15, -0.15, -0.15, 0.1, 0.1]
         if direction == "bull"
-        else [0.1, 0.1, -0.1, 0.1, -0.1]
+        else [0.15, 0.15, 0.15, -0.1, -0.1]
     )
     reversal_pattern = (
-        [0.1, 0.1, -0.1, 0.1, -0.1]
+        [0.15, 0.15, 0.15, -0.1, -0.1]
         if direction == "bull"
-        else [0.1, -0.1, -0.1, 0.1, -0.1]
+        else [-0.15, -0.15, -0.15, 0.1, 0.1]
     )
     start = datetime(2026, 1, 1, tzinfo=UTC)
     for index in range(count):
@@ -29,7 +29,7 @@ def make_candles(direction="bull", count=357, spike_volume=True):
             price += pattern[pattern_index % len(pattern)]
         open_price = rows[-1]["close"] if rows else price
         close = price
-        volume = 150.0 if spike_volume and index == 356 else 100.0
+        volume = 150.0 if spike_volume and index == 359 else 100.0
         rows.append({
             "timestamp": (start + timedelta(minutes=5 * index)).isoformat(),
             "open": open_price,
@@ -107,7 +107,7 @@ def test_strategy_warms_up_until_ema200_has_a_previous_completed_value():
 
 
 def test_backtest_can_run_the_new_strategy_without_changing_the_default():
-    rows = make_candles(count=358)
+    rows = make_candles(count=361)
     ema_result = run_backtest(rows, strategy_name="ema59_200_rsi_volume")
     default_result = run_backtest(rows)
 
