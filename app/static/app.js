@@ -12,9 +12,10 @@ async function refresh(){
     document.querySelector("#gross").textContent="$"+fmt(overview.gross_exposure);
     document.querySelector("#markets").innerHTML=markets.map(item=>"<tr><td>"+esc(item.symbol)+"</td><td>"+esc(item.asset_class)+"</td><td>"+fmt(item.bid)+"</td><td>"+fmt(item.ask)+"</td><td>"+fmt(item.spread_bps)+"</td><td>"+(item.depth_available?"Available":"Unavailable")+"</td><td>"+esc(item.source)+"</td></tr>").join("")||"<tr><td colspan=7>No quotes yet</td></tr>";
     document.querySelector("#signals").innerHTML=signals.map(item=>{
-      const strategy=item.components.auto_strategy||{},indicators=strategy.indicators||{};
-      return "<tr><td>"+esc(item.symbol)+"</td><td>"+fmt(strategy.score)+"</td><td>"+esc(item.regime)+"</td><td>"+esc(strategy.action||"hold")+"</td><td>"+fmt(indicators.rsi14)+"</td><td>"+fmt(indicators.ema9)+" / "+fmt(indicators.ema21)+"</td></tr>";
-    }).join("")||"<tr><td colspan=6>No signals yet</td></tr>";
+      const strategy=item.components.volume_liquidity_strategy||{},indicators=strategy.indicators||{};
+      const pool=levels=>(levels||[]).slice(0,3).map(level=>fmt(level.price)+" ("+level.touches+"x)").join(", ")||"—";
+      return "<tr><td>"+esc(item.symbol)+"</td><td>"+fmt(strategy.score)+"</td><td>"+esc(strategy.action||"hold")+"</td><td>"+fmt(indicators.poc)+"</td><td>"+fmt(indicators.val)+" / "+fmt(indicators.vah)+"</td><td>"+pool(indicators.liquidity_sell_side)+"</td><td>"+pool(indicators.liquidity_buy_side)+"</td><td>"+fmt(indicators.volume_ratio)+"x</td></tr>";
+    }).join("")||"<tr><td colspan=8>No candle history or signals yet</td></tr>";
     document.querySelector("#positions").innerHTML=positions.map(item=>"<p>"+esc(item.symbol)+": "+fmt(item.quantity)+" @ "+fmt(item.average_price)+" (mark "+fmt(item.mark_price)+")</p>").join("")||"No positions";
     document.querySelector("#health").textContent=Object.entries(overview.feed_errors).map(([key,value])=>esc(key)+": "+esc(value)).join("\n")||"Feeds reporting normally";
     document.querySelector("#automation").textContent="Status: "+(automation.enabled?"AUTO PAPER ON":"OFF")+"\n"+automation.events.slice(0,12).map(item=>esc(item.time)+" · "+esc(item.type)+" · "+esc(item.symbol)+" · "+esc(item.detail)).join("\n");
