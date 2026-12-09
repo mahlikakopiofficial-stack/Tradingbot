@@ -339,6 +339,23 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
         raise HTTPException(502, f"Historical crypto data unavailable: {exc}") from exc
 
 
+@app.get("/api/backtest/fx/{symbol}")
+async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200):
+    try:
+        candles = await market.public_fx.candles(symbol.upper(), interval, limit)
+        result = _run_backtest(candles, allow_short=True)
+        result.update({
+            "source": "Yahoo Finance public indicative FX OHLC",
+            "symbol": symbol.upper(), "interval": interval,
+            "volume_note": "FX volume may be absent or tick volume; it is not centralized traded volume.",
+        })
+        return result
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except (RuntimeError, OSError, httpx.HTTPError) as exc:
+        raise HTTPException(502, f"Public FX historical data unavailable: {exc}") from exc
+
+
 @app.get("/api/backtest/mt5/{symbol}")
 async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
     try:
