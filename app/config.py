@@ -59,6 +59,18 @@ class Settings(BaseSettings):
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
 
+    def strategy_parameters(self):
+        return {
+            "lookback": self.vp_lookback,
+            "bins": self.vp_bins,
+            "value_area_fraction": self.vp_value_area_fraction,
+            "swing_window": self.liquidity_swing_window,
+            "cluster_tolerance_pct": self.liquidity_cluster_tolerance_pct,
+            "volume_multiple": self.entry_volume_multiple,
+            "zone_tolerance_pct": self.entry_zone_tolerance_pct,
+            "max_spread_bps": self.max_spread_bps,
+        }
+
     def symbols(self, asset):
         raw = self.crypto_symbols if asset == "crypto" else self.fx_symbols
         return [symbol.strip().upper() for symbol in raw.split(",") if symbol.strip()]
