@@ -32,7 +32,7 @@ async def automation_loop():
             for snapshot in snapshots:
                 broker.mark(snapshot)
                 broker.process_pending(snapshot)
-            auto.process_batch(snapshots)
+            auto.process_batch(snapshots, market.candle_history)
         except Exception as exc:  # noqa: BLE001 - keep monitoring loop alive after transient faults
             auto.event("loop_error", "system", str(exc))
             try:
@@ -94,7 +94,7 @@ async def markets():
 @app.get("/api/signals")
 async def signals():
     return [engine.evaluate(
-        snapshot, list(auto.history.get(f"{snapshot.asset_class}:{snapshot.symbol}", []))
+        snapshot, market.candle_history.get(f"{snapshot.asset_class}:{snapshot.symbol}", [])
     ).model_dump(mode="json") for snapshot in market.latest.values()]
 
 
@@ -104,7 +104,12 @@ async def automation():
         "enabled": auto.enabled, "paper_only": True, "events": auto.events,
         "positions": list(broker.positions.values()),
         "pending_orders": broker.pending_orders,
-        "strategy": "EMA 9/21 + RSI 14 + MACD + Bollinger; sampled-quote ATR exits",
+        "strategy": "Volume profile POC/VAH/VAL/HVN/LVN + liquidity sweep/reclaim/rejection + volume confirmation",
+        "strategy_parameters": cfg.strategy_parameters(),
+        "strategy_timeframe": cfg.strategy_timeframe,
+        "completed_candle_history": {
+            key: len(value) for key, value in market.candle_history.items()
+        },
         "persistence": "SQLite runtime state",
         "startup_default": "disabled until configuration review",
     }
@@ -115,8 +120,13 @@ async def portfolio_allocation():
     candidates = []
     for snapshot in market.latest.values():
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
-        signal = auto.strategy.evaluate(list(auto.history.get(key, [])),
-                                        spread_bps=snapshot.spread_bps)
+        signal = auto.strategy.evaluate(
+            market.candle_history.get(key, []),
+            spread_bps=snapshot.spread_bps,
+            allow_short=snapshot.asset_class == "forex",
+        )
+        if not signal.get("ready") or not signal.get("entry_allowed", False):
+            continue
         candidates.append({
             "symbol": snapshot.symbol, "asset_class": snapshot.asset_class,
             "action": signal["action"], "score": signal["score"],
@@ -153,18 +163,30 @@ async def risk_status():
 @app.get("/api/readiness")
 async def readiness():
     stale = market.stale_keys()
+    expected_candle_keys = [
+        f"crypto:{symbol}" for symbol in cfg.symbols("crypto")
+    ]
+    if cfg.fx_provider.lower() == "mt5":
+        expected_candle_keys += [f"forex:{symbol}" for symbol in cfg.symbols("forex")]
+    missing_candles = [
+        key for key in expected_candle_keys
+        if len(market.candle_history.get(key, [])) < 50
+    ]
     return {
-        "ready_to_configure": not stale and bool(market.latest),
+        "ready_to_configure": not stale and bool(market.latest) and not missing_candles,
         "runtime_configured": False,
         "paper_only": True,
         "automation_default": "disabled",
         "feeds_seen": len(market.latest),
+        "candle_histories_seen": len(market.candle_history),
+        "missing_candle_history": missing_candles,
         "stale_feeds": stale,
         "feed_errors": market.errors,
         "external_checks_required": [
             "Windows MetaTrader 5 read-only smoke test when FX provider is selected",
             "SQLite backup and restore drill on the target machine",
             "Long-duration reconnect and browser end-to-end test",
+            "Volume profile and liquidity sweep behavior review against target-market completed candles",
         ],
     }
 
