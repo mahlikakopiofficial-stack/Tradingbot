@@ -67,11 +67,7 @@ class MarketService:
         while True:
             for interval in self.cfg.timeframe_list:
                 try:
-                    if asset == "crypto":
-                        candles = await adapter.candles(
-                            symbol, interval, self.cfg.strategy_history_limit
-                        )
-                    elif adapter is self.public_fx:
+                    if asset == "crypto" or adapter is self.public_fx:
                         candles = await adapter.candles(
                             symbol, interval, self.cfg.strategy_history_limit
                         )
