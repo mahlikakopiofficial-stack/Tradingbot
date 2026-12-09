@@ -17,6 +17,15 @@ class StrategyEngine:
             allow_short=snapshot.asset_class == "forex",
         )
         spread = snapshot.spread_bps
+        if snapshot.asset_class == "forex" and spread is None:
+            result["entry_allowed"] = False
+            result["reason"] = (
+                result.get("reason", "No signal")
+                + "; FX entry blocked because the public quote has no bid/ask spread"
+            )
+            result.setdefault("rationale", []).append(
+                "FX paper entry requires a verified bid/ask quote; indicative last-price data is monitor-only."
+            )
         regime = (
             "unknown" if spread is None
             else "wide-spread" if spread > self.cfg.max_spread_bps
