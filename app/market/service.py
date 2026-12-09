@@ -5,6 +5,7 @@ from app.config import get_settings
 from app.db import save_snapshot
 from app.market.bybit import BybitPublic
 from app.market.mt5 import MT5ReadOnly
+from app.market.yahoo_fx import YahooFXPublic
 
 
 class MarketService:
@@ -12,10 +13,12 @@ class MarketService:
         self.cfg = get_settings()
         self.latest = {}
         self.candle_history = {}
+        self.multi_timeframe_history = {}
         self.errors = {}
         self.last_persist = {}
         self.crypto = BybitPublic()
         self.fx = MT5ReadOnly()
+        self.public_fx = YahooFXPublic()
 
     async def _store(self, snapshot):
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
@@ -51,34 +54,46 @@ class MarketService:
                 raise
             except Exception as exc:  # noqa: BLE001 - reconnect after transport/vendor errors
                 self.errors[key] = str(exc)
-            # A clean remote close also requires a delay, otherwise the loop spins.
             await asyncio.sleep(5)
 
-    async def _fx_loop(self):
+    async def _fx_loop(self, adapter):
         while True:
-            # MT5 has process-global initialize/shutdown state; poll serially.
             for symbol in self.cfg.symbols("forex"):
-                await self._one(symbol, "forex", self.fx)
+                await self._one(symbol, "forex", adapter)
             await asyncio.sleep(5)
 
     async def _candle_loop(self, symbol, asset, adapter):
-        key = f"{asset}:{symbol}"
+        base_key = f"{asset}:{symbol}"
         while True:
-            try:
-                if asset == "crypto":
-                    candles = await adapter.candles(
-                        symbol, self.cfg.strategy_timeframe, self.cfg.strategy_history_limit
-                    )
-                else:
-                    candles = await adapter.candles(
-                        symbol, timeframe="M15", limit=self.cfg.strategy_history_limit
-                    )
-                self.candle_history[key] = candles
-                self.errors.pop(f"candles:{key}", None)
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:  # noqa: BLE001 - preserve quote feed if candles fail
-                self.errors[f"candles:{key}"] = str(exc)
+            for interval in self.cfg.timeframe_list:
+                try:
+                    if asset == "crypto":
+                        candles = await adapter.candles(
+                            symbol, interval, self.cfg.strategy_history_limit
+                        )
+                    elif adapter is self.public_fx:
+                        candles = await adapter.candles(
+                            symbol, interval, self.cfg.strategy_history_limit
+                        )
+                    else:
+                        mt5_timeframes = {
+                            "1": "M1", "5": "M5", "15": "M15", "30": "M30",
+                            "60": "H1", "240": "H4", "D": "D1",
+                        }
+                        if interval == "W":
+                            continue
+                        candles = await adapter.candles(
+                            symbol, timeframe=mt5_timeframes[interval],
+                            limit=self.cfg.strategy_history_limit,
+                        )
+                    self.multi_timeframe_history[f"{base_key}:{interval}"] = candles
+                    if interval == self.cfg.strategy_timeframe:
+                        self.candle_history[base_key] = candles
+                    self.errors.pop(f"candles:{base_key}:{interval}", None)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - isolate timeframe/provider failures
+                    self.errors[f"candles:{base_key}:{interval}"] = str(exc)
             await asyncio.sleep(self.cfg.candle_refresh_seconds)
 
     async def run(self):
@@ -87,16 +102,15 @@ class MarketService:
             await self._one(symbol, "crypto", self.crypto)
             jobs.append(asyncio.create_task(self._crypto_loop(symbol)))
             jobs.append(asyncio.create_task(self._candle_loop(symbol, "crypto", self.crypto)))
-        if self.cfg.fx_provider.lower() == "mt5":
-            jobs.append(asyncio.create_task(self._fx_loop()))
+
+        if self.cfg.fx_provider in {"public", "mt5"}:
+            adapter = self.public_fx if self.cfg.fx_provider == "public" else self.fx
+            jobs.append(asyncio.create_task(self._fx_loop(adapter)))
             for symbol in self.cfg.symbols("forex"):
-                jobs.append(asyncio.create_task(self._candle_loop(symbol, "forex", self.fx)))
+                jobs.append(asyncio.create_task(self._candle_loop(symbol, "forex", adapter)))
         else:
             for symbol in self.cfg.symbols("forex"):
-                self.errors[f"forex:{symbol}"] = (
-                    "Set FX_PROVIDER=mt5 and install the optional MT5 package; "
-                    "no FX quote source is configured."
-                )
+                self.errors[f"forex:{symbol}"] = "No FX quote source is configured."
         try:
             await asyncio.gather(*jobs)
         finally:
