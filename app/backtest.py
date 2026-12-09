@@ -97,7 +97,7 @@ def run_backtest(
         raise ValueError("Fees/slippage cannot be negative and ATR multiples must be positive.")
 
     if not isinstance(allow_short, bool):
-        raise ValueError("allow_short must be a boolean.")
+        raise TypeError("allow_short must be a boolean.")
     from app.config import get_settings
     strategy = VolumeLiquidityStrategy(**get_settings().strategy_parameters())
     equity = float(initial_equity)
