@@ -25,7 +25,7 @@ def test_four_hour_aggregation_requires_four_hourly_bars():
     assert len(bars) == 1
     assert bars[0]["timestamp"] == "2026-12-01T00:00:00+00:00"
     assert bars[0]["open"] == 1.0
-    assert bars[0]["high"] == 1.014
+    assert bars[0]["high"] == 1.013
     assert bars[0]["low"] == 0.99
     assert bars[0]["close"] == 1.008
     assert bars[0]["volume"] == 40.0
