@@ -48,6 +48,42 @@ def test_allocator_rejects_bad_budget_inputs():
         allocate_signal_budgets([], 1000, risk_fraction=0.03)
 
 
+
+def test_allocator_enforces_per_signal_cap_even_with_one_candidate():
+    result = allocate_signal_budgets(
+        [{"symbol": "BTCUSDT", "asset_class": "crypto", "action": "buy", "score": 0.9}],
+        equity=10000,
+        risk_fraction=0.005,
+        max_positions=5,
+        max_per_signal_fraction=0.0025,
+    )
+    assert result["portfolio_risk_cap"] == 50
+    assert result["per_signal_risk_cap"] == 25
+    assert result["total_risk_budget"] == 25
+    assert result["allocations"][0]["risk_budget"] == 25
+    assert result["allocations"][0]["risk_budget_pct_equity"] == 0.25
+
+
+def test_allocator_per_signal_caps_do_not_exceed_portfolio_budget():
+    signals = [
+        {"symbol": f"PAIR{i}", "asset_class": "forex", "action": "buy", "score": 0.9}
+        for i in range(4)
+    ]
+    result = allocate_signal_budgets(
+        signals, equity=10000, risk_fraction=0.005,
+        max_positions=5, max_per_signal_fraction=0.0025,
+    )
+    assert len(result["allocations"]) == 4
+    assert all(item["risk_budget"] <= 25 for item in result["allocations"])
+    assert sum(item["risk_budget"] for item in result["allocations"]) == pytest.approx(50)
+
+
+def test_allocator_rejects_invalid_per_signal_cap():
+    with pytest.raises(ValueError):
+        allocate_signal_budgets([], 10000, max_per_signal_fraction=0)
+    with pytest.raises(ValueError):
+        allocate_signal_budgets([], 10000, max_per_signal_fraction=0.03)
+
 def test_fx_pip_size_and_value():
     assert forex_pip_size("EURUSD") == 0.0001
     assert forex_pip_size("USDJPY") == 0.01

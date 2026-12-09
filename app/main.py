@@ -117,9 +117,20 @@ async def automation():
 
 @app.get("/api/portfolio/allocation")
 async def portfolio_allocation():
+    active_keys = auto._active_instrument_keys()
+    available_slots = cfg.max_positions - len(active_keys)
+    if available_slots <= 0:
+        return {
+            "paper_only": True,
+            "allocations": [],
+            "total_risk_budget": 0.0,
+            "portfolio_risk_cap": round(broker.equity() * cfg.max_portfolio_risk_fraction, 8),
+        }
     candidates = []
     for snapshot in market.latest.values():
         key = f"{snapshot.asset_class}:{snapshot.symbol}"
+        if broker.position_key(snapshot.asset_class, snapshot.symbol) in active_keys:
+            continue
         signal = auto.strategy.evaluate(
             market.candle_history.get(key, []),
             spread_bps=snapshot.spread_bps,
@@ -132,7 +143,11 @@ async def portfolio_allocation():
             "action": signal["action"], "score": signal["score"],
         })
     return allocate_signal_budgets(
-        candidates, broker.equity(), cfg.max_portfolio_risk_fraction, cfg.max_positions
+        candidates,
+        broker.equity(),
+        risk_fraction=cfg.max_portfolio_risk_fraction,
+        max_positions=available_slots,
+        max_per_signal_fraction=cfg.risk_per_trade,
     )
 
 

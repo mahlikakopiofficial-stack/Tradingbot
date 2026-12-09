@@ -7,6 +7,7 @@ from app.models import MarketSnapshot
 class FakeBroker:
     def __init__(self):
         self.positions = {}
+        self.pending_orders = []
         self.calls = []
     @staticmethod
     def position_key(asset_class, symbol):

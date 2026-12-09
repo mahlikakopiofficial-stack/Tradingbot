@@ -35,6 +35,13 @@ Updated: 2026-12-08
 - Crypto Spot sell signals are exit-only; the simulator cannot open crypto short positions. FX short research remains available through the MT5 backtest path.
 - Volume profile is estimated by distributing candle volume across the candle's high-low range. Liquidity levels are proxies rather than observed exchange stop orders.
 
+## Risk-cap follow-up
+
+- The paper broker enforces the maximum number of unique open instruments, counting resting and partially filled simulated limit orders as occupied slots.
+- Existing instrument exposure can be reduced or closed at the position cap.
+- Automatic allocation respects both the aggregate portfolio risk ceiling and the configured per-entry risk ceiling.
+- Portfolio previews exclude already occupied instruments and use remaining available slots.
+
 ## Explicit model limitations
 
 - The limit fill model does not simulate queue priority, hidden liquidity, venue matching engines, or guaranteed fills.

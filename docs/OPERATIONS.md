@@ -19,6 +19,10 @@ This is a simplified quote/depth model. It does not model queue priority, hidden
 ## Portfolio sizing and risk
 The automatic research loop batches fresh market snapshots, calculates eligible signals, allocates one portfolio risk budget, and derives simulated quantity from the ATR stop distance. Per-symbol notional, gross exposure and daily-loss controls remain separate hard limits. This simplified model is not a risk guarantee.
 
+## Portfolio guardrails
+
+The paper broker enforces `MAX_POSITIONS` across open instruments and unfilled resting limits. Automatic sizing applies both `MAX_PORTFOLIO_RISK_FRACTION` and the per-entry `RISK_PER_TRADE` ceiling. A portfolio preview reflects already occupied position and pending-order slots. These are simulator controls, not guarantees about live broker risk.
+
 ## Volume-profile and liquidity strategy runtime
 
 The paper automation refreshes completed Bybit OHLCV history on a configurable interval (default 60 seconds) and evaluates it against fresh public quotes. FX uses completed MT5 M15 rates when that optional provider is configured. A missing candle history blocks new strategy entries; open positions continue to be managed by valid quote-based stop/target checks. Signals are not evaluated from the still-forming candle.

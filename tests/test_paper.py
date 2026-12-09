@@ -98,6 +98,62 @@ def test_realized_pnl_is_net_of_entry_and_exit_fees(tmp_path, monkeypatch):
     assert broker.realized > 9.0
 
 
+
+def test_max_open_position_count_blocks_new_instrument_but_allows_exit(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "position-cap.sqlite"))
+    monkeypatch.setattr(settings, "max_positions", 1)
+    broker = PaperBroker()
+    broker.submit(
+        PaperOrderRequest(
+            symbol="BTCUSDT", asset_class="crypto", side="buy",
+            quantity=0.1, mode="paper",
+        ),
+        make_snapshot(),
+    )
+    eth = MarketSnapshot(
+        symbol="ETHUSDT", asset_class="crypto", bid=99.9, ask=100.1,
+        last=100.0, timestamp=datetime.now(UTC), source="test",
+    )
+    with pytest.raises(ValueError, match="Maximum open paper positions"):
+        broker.submit(
+            PaperOrderRequest(
+                symbol="ETHUSDT", asset_class="crypto", side="buy",
+                quantity=0.1, mode="paper",
+            ),
+            eth,
+        )
+    # A slot limit must never trap an existing position during an exit.
+    closed = broker.close_position(make_snapshot(), "position_cap_exit")
+    assert closed["status"] == "filled"
+    assert broker.positions == {}
+
+
+def test_pending_limit_order_reserves_open_position_slot(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "pending-slot.sqlite"))
+    monkeypatch.setattr(settings, "max_positions", 1)
+    broker = PaperBroker()
+    pending = PaperOrderRequest(
+        symbol="BTCUSDT", asset_class="crypto", side="buy",
+        quantity=0.1, order_type="limit", limit_price=90.0, mode="paper",
+    )
+    order = broker.submit(pending, make_snapshot(), reason="reserve_slot")
+    assert order["status"] == "open"
+
+    eth = MarketSnapshot(
+        symbol="ETHUSDT", asset_class="crypto", bid=99.9, ask=100.1,
+        last=100.0, timestamp=datetime.now(UTC), source="test",
+    )
+    with pytest.raises(ValueError, match="Maximum open paper positions"):
+        broker.submit(
+            PaperOrderRequest(
+                symbol="ETHUSDT", asset_class="crypto", side="buy",
+                quantity=0.1, mode="paper",
+            ),
+            eth,
+        )
+
 def test_bybit_book_updates_apply_snapshot_delta_and_delete_levels():
     book = {}
     BybitPublic._apply_levels(book, [["100", "2"], ["99", "1"]])

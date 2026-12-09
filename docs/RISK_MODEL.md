@@ -12,6 +12,12 @@ For an order that increases a symbol's absolute exposure, the simulator checks:
 
 Default risk budget is 0.25% of current simulated equity per automatic entry. Position size is capped by both stop distance and the maximum per-symbol notional. Gross exposure defaults to no more than 1.0 times simulated equity.
 
+## Portfolio and position-count limits
+
+Automatic paper allocation uses the configured portfolio risk ceiling and also caps each individual entry at `RISK_PER_TRADE`. When the portfolio ceiling is larger than the per-entry cap, unused budget is intentionally left unused rather than concentrated into one signal.
+
+The configured `MAX_POSITIONS` limit is enforced by the paper broker across unique open positions and resting/partially filled paper limit orders. An additional order for an already-open instrument uses its existing slot. Orders that reduce or close exposure remain permitted at the position cap.
+
 ## Exit priority
 
 Risk lockout blocks new exposure but does not block reducing or closing an existing paper position. This prevents a daily loss lockout from trapping a simulated position. Stop, target and opposite-signal exits are recorded with their actual reason.
