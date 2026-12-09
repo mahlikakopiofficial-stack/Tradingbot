@@ -64,6 +64,7 @@ def run_backtest(
     max_position_notional=250.0,
     fee_bps=6.0,
     slippage_bps=2.0,
+    spread_bps=10.0,
     stop_atr_multiple=1.5,
     target_atr_multiple=2.25,
     trailing_atr_multiple=1.2,
@@ -81,6 +82,7 @@ def run_backtest(
         "max_position_notional": max_position_notional,
         "fee_bps": fee_bps,
         "slippage_bps": slippage_bps,
+        "spread_bps": spread_bps,
         "stop_atr_multiple": stop_atr_multiple,
         "target_atr_multiple": target_atr_multiple,
         "trailing_atr_multiple": trailing_atr_multiple,
@@ -91,7 +93,7 @@ def run_backtest(
         raise ValueError("Equity and maximum position notional must be positive.")
     if not 0 < risk_per_trade <= 0.02:
         raise ValueError("risk_per_trade must be between 0 and 0.02.")
-    if min(fee_bps, slippage_bps) < 0 or min(
+    if min(fee_bps, slippage_bps, spread_bps) < 0 or min(
         stop_atr_multiple, target_atr_multiple, trailing_atr_multiple
     ) <= 0:
         raise ValueError("Fees/slippage cannot be negative and ATR multiples must be positive.")
@@ -111,7 +113,7 @@ def run_backtest(
     def finish(exit_price, timestamp, reason):
         nonlocal equity, position
         direction = position["direction"]
-        adverse = slippage_bps / 10000
+        adverse = (slippage_bps + spread_bps / 2) / 10000
         executed_exit = exit_price * (1 - adverse if direction > 0 else 1 + adverse)
         exit_fee = abs(position["quantity"] * executed_exit) * fee_bps / 10000
         gross_pnl = direction * (executed_exit - position["entry"]) * position["quantity"]
@@ -137,7 +139,7 @@ def run_backtest(
         closes.append(candle["close"])
         next_candle = data[index + 1]
         signal = strategy.evaluate(
-            data[:index + 1], spread_bps=0.0, allow_short=allow_short
+            data[:index + 1], spread_bps=spread_bps, allow_short=allow_short
         )
         atr = _true_atr(data, index)
 
@@ -146,12 +148,16 @@ def run_backtest(
             direction = 1 if signal["action"] == "buy" else -1
             distance = atr * stop_atr_multiple
             if distance > 0:
+                execution_cost_rate = (slippage_bps + spread_bps / 2) / 10000
+                round_trip_cost_per_unit = next_candle["open"] * (
+                    2 * execution_cost_rate + 2 * fee_bps / 10000
+                )
                 quantity = min(
-                    equity * risk_per_trade / distance,
+                    equity * risk_per_trade / (distance + round_trip_cost_per_unit),
                     max_position_notional / next_candle["open"],
                 )
                 if quantity > 0:
-                    adverse = slippage_bps / 10000
+                    adverse = (slippage_bps + spread_bps / 2) / 10000
                     entry = next_candle["open"] * (
                         1 + adverse if direction > 0 else 1 - adverse
                     )
@@ -208,9 +214,17 @@ def run_backtest(
         if position is not None:
             marked_equity += (
                 position["direction"]
-                * (next_candle["close"] - position["entry"])
+                * (
+                    next_candle["close"] * (
+                        1 - (slippage_bps + spread_bps / 2) / 10000
+                        if position["direction"] > 0
+                        else 1 + (slippage_bps + spread_bps / 2) / 10000
+                    ) - position["entry"]
+                )
                 * position["quantity"]
                 - position["entry_fee"]
+                - abs(position["quantity"] * next_candle["close"])
+                * (fee_bps / 10000)
             )
         peak = max(peak, marked_equity)
         if peak > 0:
@@ -243,6 +257,9 @@ def run_backtest(
         "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else None,
         "fees_included": True,
         "slippage_included": True,
+        "spread_assumption_bps": round(float(spread_bps), 4),
+        "fee_assumption_bps_per_side": round(float(fee_bps), 4),
+        "slippage_assumption_bps_per_side": round(float(slippage_bps), 4),
         "trades": trades,
         "equity_curve": curve,
         "limitations": [
