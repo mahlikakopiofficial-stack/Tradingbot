@@ -8,7 +8,7 @@ class StrategyEngine:
     def __init__(self):
         from app.config import get_settings
         self.cfg = get_settings()
-        self.strategy = DailyRangeEMA200Strategy()
+        self.strategy = DailyRangeEMA200Strategy(max_spread_bps=self.cfg.max_spread_bps)
 
     def evaluate(self, snapshot, candles=None):
         try:
