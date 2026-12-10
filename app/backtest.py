@@ -192,3 +192,104 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
             "Results are historical paper simulations and do not establish a future edge.",
         ],
     }
+
+
+def run_daily_ema_backtest(
+    candles, initial_equity=1000.0, max_position_notional=250.0,
+    fee_bps=6.0, slippage_bps=2.0, spread_bps=10.0,
+):
+    """Long-only 5m EMA200 crossover paper simulation; profile is context-only."""
+    from app.strategies.daily_range_ema200 import DailyRangeEMA200Strategy
+
+    data = _validate_candles(candles)
+    if len(data) < 202:
+        raise ValueError("Daily EMA200 backtest requires at least 202 completed 5m candles.")
+    numeric = (initial_equity, max_position_notional, fee_bps, slippage_bps, spread_bps)
+    if not all(isfinite(float(value)) for value in numeric):
+        raise ValueError("Backtest parameters must be finite numbers.")
+    if initial_equity <= 0 or max_position_notional <= 0:
+        raise ValueError("Equity and maximum position notional must be positive.")
+    if min(fee_bps, slippage_bps, spread_bps) < 0:
+        raise ValueError("Fees, slippage and spread cannot be negative.")
+
+    strategy = DailyRangeEMA200Strategy()
+    equity = float(initial_equity)
+    position = None
+    trades, curve = [], [{"timestamp": data[0]["timestamp"], "equity": equity}]
+    adverse = (slippage_bps + spread_bps / 2) / 10000
+
+    def close_position(price, timestamp, reason):
+        nonlocal equity, position
+        executed = price * (1 - adverse)
+        exit_fee = position["quantity"] * executed * fee_bps / 10000
+        gross = (executed - position["entry"]) * position["quantity"]
+        net = gross - position["entry_fee"] - exit_fee
+        equity += net
+        trades.append({
+            "entry_time": position["entry_time"], "exit_time": timestamp,
+            "side": "long", "entry_price": round(position["entry"], 8),
+            "exit_price": round(executed, 8), "quantity": round(position["quantity"], 8),
+            "gross_pnl": round(gross, 6),
+            "fees": round(position["entry_fee"] + exit_fee, 6),
+            "net_pnl": round(net, 6), "exit_reason": reason,
+        })
+        position = None
+
+    peak, max_drawdown = equity, 0.0
+    for index in range(200, len(data) - 1):
+        signal = strategy.evaluate(data[:index + 1], spread_bps=spread_bps)
+        next_bar = data[index + 1]
+        if position is None and signal.get("entry_allowed"):
+            entry = next_bar["open"] * (1 + adverse)
+            quantity = min(max_position_notional / entry, equity / entry)
+            if quantity > 0:
+                position = {
+                    "entry": entry, "quantity": quantity,
+                    "entry_fee": quantity * entry * fee_bps / 10000,
+                    "entry_time": next_bar["timestamp"],
+                }
+        elif position is not None and signal.get("action") == "sell":
+            close_position(next_bar["open"], next_bar["timestamp"], "ema200_bearish_exit")
+
+        marked = equity
+        if position is not None:
+            mark = next_bar["close"] * (1 - adverse)
+            marked += (mark - position["entry"]) * position["quantity"]
+            marked -= position["entry_fee"] + position["quantity"] * mark * fee_bps / 10000
+        peak = max(peak, marked)
+        if peak > 0:
+            max_drawdown = max(max_drawdown, (peak - marked) / peak)
+        curve.append({"timestamp": next_bar["timestamp"], "equity": round(marked, 6)})
+
+    if position is not None:
+        close_position(data[-1]["close"], data[-1]["timestamp"], "end_of_data")
+        curve.append({"timestamp": data[-1]["timestamp"], "equity": round(equity, 6)})
+
+    winners = [trade for trade in trades if trade["net_pnl"] > 0]
+    losers = [trade for trade in trades if trade["net_pnl"] < 0]
+    gross_profit = sum(trade["net_pnl"] for trade in winners)
+    gross_loss = abs(sum(trade["net_pnl"] for trade in losers))
+    return {
+        "mode": "historical_paper_backtest", "paper_only": True,
+        "strategy": "daily_range_volume_profile_ema200_long",
+        "strategy_version": strategy.version, "timeframe": "5m",
+        "direction": "long_only", "profile_is_entry_filter": False,
+        "bars": len(data), "initial_equity": round(initial_equity, 2),
+        "final_equity": round(equity, 2), "net_pnl": round(equity - initial_equity, 2),
+        "total_return_pct": round((equity / initial_equity - 1) * 100, 4),
+        "trade_count": len(trades),
+        "win_rate_pct": round(len(winners) / len(trades) * 100, 2) if trades else 0.0,
+        "max_drawdown_pct": round(max_drawdown * 100, 4),
+        "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else None,
+        "fees_included": True, "slippage_included": True,
+        "spread_assumption_bps": round(float(spread_bps), 4),
+        "fee_assumption_bps_per_side": round(float(fee_bps), 4),
+        "slippage_assumption_bps_per_side": round(float(slippage_bps), 4),
+        "trades": trades, "equity_curve": curve,
+        "limitations": [
+            "Daily profile uses candle-volume allocation across OHLC ranges, not trade-level volume-at-price.",
+            "FX reported volume may be tick volume and does not represent centralized traded volume.",
+            "Daily profile is displayed as context and does not filter EMA200 cross entries.",
+            "Historical paper results do not establish a future trading edge.",
+        ],
+    }
