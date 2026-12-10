@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app.backtest import run_backtest
+from app.backtest import run_daily_ema_backtest
 from app.config import get_settings
 from app.market.yahoo_crypto import YahooCryptoPublic
 
@@ -68,14 +68,11 @@ async def _run(days, symbols, spread_bps):
         candles = await adapter.candles_range(symbol=symbol, interval="5", start=start, end=end)
         expected = days * 24 * 12
         timestamps, gaps = _validate_window(symbol, candles, start, end, expected, step)
-        report = run_backtest(
+        report = run_daily_ema_backtest(
             candles, initial_equity=settings.initial_equity,
-            risk_per_trade=settings.risk_per_trade,
             max_position_notional=settings.max_position_notional,
             fee_bps=settings.taker_fee_bps, slippage_bps=settings.sim_slippage_bps,
-            spread_bps=spread_bps, stop_atr_multiple=settings.stop_atr_multiple,
-            target_atr_multiple=settings.target_atr_multiple,
-            trailing_atr_multiple=settings.trailing_atr_multiple, allow_short=False,
+            spread_bps=spread_bps,
         )
         report.update({
             "symbol": symbol, "timeframe": "5m", "requested_days": days,
@@ -87,7 +84,7 @@ async def _run(days, symbols, spread_bps):
         results[symbol] = report
     return {
         "generated_at": datetime.now(UTC).isoformat(), "paper_only": True,
-        "strategy": "three_swing_structure_breakout", "timeframe": "5m",
+        "strategy": "daily_range_volume_profile_ema200_long", "timeframe": "5m",
         "days": days, "initial_equity_per_symbol_usd": settings.initial_equity,
         "symbols": results,
         "note": (
@@ -100,7 +97,7 @@ async def _run(days, symbols, spread_bps):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Paper-only 5m structure breakout backtest.")
+    parser = argparse.ArgumentParser(description="Paper-only 5m daily-profile EMA200 long-only backtest.")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
     parser.add_argument("--spread-bps", type=float, default=10.0)
