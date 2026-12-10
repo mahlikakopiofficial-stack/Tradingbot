@@ -1,6 +1,6 @@
 from math import isfinite
 
-from app.backtest import run_backtest
+from app.backtest import run_daily_ema_backtest
 
 
 def walk_forward(
@@ -8,7 +8,7 @@ def walk_forward(
     train_bars=300,
     test_bars=100,
     step_bars=None,
-    min_train_bars=100,
+    min_train_bars=201,
     **backtest_options,
 ):
     """Evaluate sequential, non-overlapping out-of-sample windows.
@@ -22,8 +22,8 @@ def walk_forward(
     test_bars = int(test_bars)
     step_bars = int(step_bars or test_bars)
     min_train_bars = int(min_train_bars)
-    if min(train_bars, test_bars, step_bars, min_train_bars) < 40:
-        raise ValueError("Walk-forward windows must be at least 40 bars.")
+    if min(train_bars, min_train_bars) < 201 or min(test_bars, step_bars) < 40:
+        raise ValueError("EMA200 walk-forward requires at least 201 training bars and 40 test bars.")
     if min_train_bars > train_bars:
         raise ValueError("min_train_bars cannot exceed train_bars.")
     if not all(isfinite(float(v)) for v in (train_bars, test_bars, step_bars)):
@@ -33,9 +33,10 @@ def walk_forward(
     while start + test_bars <= len(candles):
         training = candles[start - train_bars:start]
         testing = candles[start:start + test_bars]
+        combined = training + testing
         # The training segment is intentionally reported, not used to tune
         # parameters. Test metrics remain strictly out-of-sample.
-        result = run_backtest(testing, **backtest_options)
+        result = run_daily_ema_backtest(combined, start_index=len(training), **backtest_options)
         windows.append({
             "train_start": training[0]["timestamp"],
             "train_end": training[-1]["timestamp"],
