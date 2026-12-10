@@ -80,7 +80,7 @@ function drawInstrumentChart(payload){
  canvas.width=width*ratio;canvas.height=height*ratio;canvas.style.width="100%";canvas.style.height=height+"px";
  const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);
  const ema=(ind.ema200_series||[]).slice(-candles.length);
- const levels=[ind.poc,ind.vah,ind.val].filter(v=>Number.isFinite(Number(v))).map(Number);
+ const levels=[ind.poc,ind.vah,ind.val].filter(v=>v!=null&&Number.isFinite(Number(v))).map(Number);
  const min=Math.min(...candles.map(c=>Number(c.low)),...levels),max=Math.max(...candles.map(c=>Number(c.high)),...levels);
  const range=max-min||1,pad={left:12,right:54,top:16,bottom:25},plotW=width-pad.left-pad.right,plotH=height-pad.top-pad.bottom;
  const y=value=>pad.top+(max-Number(value))/range*plotH,x=index=>pad.left+index/(candles.length-1)*plotW;
