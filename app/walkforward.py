@@ -22,10 +22,10 @@ def walk_forward(
     test_bars = int(test_bars)
     step_bars = int(step_bars or test_bars)
     min_train_bars = int(min_train_bars)
-    if min(train_bars, min_train_bars) < 201 or min(test_bars, step_bars) < 40:
-        raise ValueError("EMA200 walk-forward requires at least 201 training bars and 40 test bars.")
+    if train_bars < 200 or min_train_bars < 200 or min(test_bars, step_bars) < 40:
+        raise ValueError("Not enough candles: EMA200 walk-forward requires 200 training bars and 40 test bars.")
     if min_train_bars > train_bars:
-        raise ValueError("min_train_bars cannot exceed train_bars.")
+        raise ValueError("Not enough candles: min_train_bars cannot exceed train_bars.")
     if not all(isfinite(float(v)) for v in (train_bars, test_bars, step_bars)):
         raise ValueError("Window sizes must be finite.")
     windows = []
