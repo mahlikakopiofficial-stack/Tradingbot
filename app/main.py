@@ -285,13 +285,13 @@ async def paper_order(request: PaperOrderRequest):
 
 
 def _run_backtest(candles, allow_short=False):
-    return run_backtest(
-        candles, initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
-        max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
-        slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
-        target_atr_multiple=cfg.target_atr_multiple,
-        trailing_atr_multiple=cfg.trailing_atr_multiple,
-        allow_short=allow_short,
+    # Compatibility argument is intentionally ignored: this strategy is long-only.
+    del allow_short
+    return run_daily_ema_backtest(
+        candles, initial_equity=cfg.initial_equity,
+        max_position_notional=cfg.max_position_notional,
+        fee_bps=cfg.taker_fee_bps, slippage_bps=cfg.sim_slippage_bps,
+        spread_bps=10.0,
     )
 
 
@@ -304,13 +304,10 @@ async def backtest_walk_forward(payload: dict):
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
-            min_train_bars=payload.get("min_train_bars", 100),
-            initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
+            min_train_bars=payload.get("min_train_bars", 201),
+            initial_equity=cfg.initial_equity,
             max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
-            slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
-            target_atr_multiple=cfg.target_atr_multiple,
-            trailing_atr_multiple=cfg.trailing_atr_multiple,
-            allow_short=allow_short,
+            slippage_bps=cfg.sim_slippage_bps, spread_bps=10.0,
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
