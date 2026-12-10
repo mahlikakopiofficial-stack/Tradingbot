@@ -74,7 +74,8 @@ class DailyRangeEMA200Strategy:
     def __init__(self, ema_period=200, profile_bins=32, value_area_fraction=0.70, max_spread_bps=25.0):
         self.ema_period = int(ema_period)
         self.profile_bins = int(profile_bins)
-        self.value_area_fraction = float(value_area_fraction)\n        self.max_spread_bps = float(max_spread_bps)
+        self.value_area_fraction = float(value_area_fraction)
+        self.max_spread_bps = float(max_spread_bps)
         if self.ema_period != 200:
             raise ValueError("This strategy is defined with EMA 200.")
         if not 8 <= self.profile_bins <= 100:
@@ -150,7 +151,8 @@ class DailyRangeEMA200Strategy:
             "score": 1.0 if action == "buy" else 0.0, "reason": reason,
             "strategy": self.name, "strategy_version": self.version, "timeframe": self.timeframe,
             "indicators": {
-                "ema200": current_ema, "ema200_previous": previous_ema,\n                "ema200_series": ema_values,
+                "ema200": current_ema, "ema200_previous": previous_ema,
+                "ema200_series": ema_values,
                 "ema200_slope": ema_slope, "atr14": atr14, "daily_profile": profile,
                 "poc": profile["poc"], "vah": profile["vah"], "val": profile["val"],
                 "daily_high": profile["daily_high"], "daily_low": profile["daily_low"],
