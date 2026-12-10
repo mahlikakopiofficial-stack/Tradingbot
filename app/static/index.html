@@ -98,17 +98,17 @@
     <p class="panel-note">Historical tests use completed OHLCV candles and modeled fees/slippage. Public FX history is indicative and may contain tick volume rather than centralized traded volume.</p>
     <div class="form-grid">
       <label>Bybit Spot symbol<input id="backtest-symbol" value="BTCUSDT"></label>
-      <label>Interval<select id="backtest-interval"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></label>
+      <label>Interval<select id="backtest-interval"><option value="5" selected>5 minutes (strategy timeframe)</option></select></label>
       <button id="run-bybit" type="button">Run Bybit test</button>
     </div>
     <div class="form-grid">
       <label>Public FX pair<input id="public-fx-symbol" value="EURUSD"></label>
-      <label>FX interval<select id="public-fx-interval"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></label>
+      <label>FX interval<select id="public-fx-interval"><option value="5" selected>5 minutes (strategy timeframe)</option></select></label>
       <button id="run-public-fx" type="button">Run public FX test</button>
     </div>
     <div class="form-grid">
       <label>MT5 symbol<input id="mt5-symbol" value="EURUSD"></label>
-      <label>MT5 timeframe<select id="mt5-timeframe"><option>M1</option><option selected>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option></select></label>
+      <label>MT5 timeframe<select id="mt5-timeframe"><option selected>M5</option></select></label>
       <button id="run-mt5" type="button">Run MT5 test</button>
     </div>
     <details class="advanced"><summary>Advanced: test a supplied dataset</summary><p>Paste at least 202 chronologically ordered 5-minute OHLCV candles.</p><textarea id="backtest-input" rows="7" placeholder='[{"timestamp":"2026-01-01T00:00:00Z","open":100,"high":101,"low":99,"close":100.5,"volume":500}]'></textarea><button id="run-backtest" type="button">Run supplied-data test</button></details>
