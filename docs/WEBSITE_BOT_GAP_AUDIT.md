@@ -6,7 +6,7 @@
 
 ## Executive assessment
 
-The repository is a working local market-monitoring and paper-simulation foundation. It is not a live trading system, a public hosted SaaS, or a strategy with demonstrated positive expectancy. The dashboard has been upgraded on the development branch to expose more of the existing API and make feed/risk/strategy state easier to inspect.
+The repository is a working local market-monitoring and paper-simulation foundation. It is not a live trading system, a public hosted SaaS, or a strategy with demonstrated positive expectancy. The dashboard has been upgraded on the development branch with an instrument chart and the new daily-profile/5m EMA200 strategy. The project is still not a public hosted SaaS or a strategy with demonstrated positive expectancy.
 
 ## Implemented in this development branch
 
@@ -23,12 +23,12 @@ The repository is a working local market-monitoring and paper-simulation foundat
 - Public Bybit Spot market data and order-book stream.
 - Optional read-only MT5 adapter.
 - Public Yahoo FX indicative quotes and history.
-- Completed-candle Volume Profile + Liquidity Sweep active dashboard/paper strategy.
+- Daily fixed-range Volume Profile (POC/VAH/VAL/daily high/low) displayed with a 5m EMA200 long-only cross strategy.
 - Automated simulated entry/exit controller, disabled by default.
 - ATR-based stop, target and trailing management.
 - SQLite account, order, risk and equity persistence.
 - Risk sizing, gross exposure, max-position and daily loss controls.
-- Historical OHLCV backtesting and sequential walk-forward endpoint.
+- Historical OHLCV backtesting and sequential walk-forward endpoint routed through the same daily-profile EMA200 strategy.
 - Timeframe history collection for 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w.
 
 ## Priority gaps before calling the bot complete
@@ -54,7 +54,7 @@ The repository is a working local market-monitoring and paper-simulation foundat
 
 1. The current application is intentionally loopback-only and local. A public-facing hosted deployment is not included and should not be created by exposing this trading dashboard directly.
 2. Add browser-level end-to-end tests and accessibility checks.
-3. Add an instrument detail view with candle chart, indicator overlays and signal history.
+3. A basic 5m instrument detail chart with candles, EMA200 and daily profile levels/histogram is implemented; persistent signal history remains missing.
 4. Add a searchable event/audit log with timestamps, data source and strategy version.
 5. Add explicit export of backtest reports and paper ledger.
 6. Add clear stale-feed, incomplete-candle, FX-entry-blocked and risk-lock states.
