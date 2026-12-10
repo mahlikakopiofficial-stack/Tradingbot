@@ -8,7 +8,7 @@ def walk_forward(
     train_bars=300,
     test_bars=100,
     step_bars=None,
-    min_train_bars=201,
+    min_train_bars=200,
     **backtest_options,
 ):
     """Evaluate sequential, non-overlapping out-of-sample windows.
