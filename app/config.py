@@ -101,8 +101,8 @@ class Settings(BaseSettings):
         invalid = set(values) - set(SUPPORTED_MARKET_TIMEFRAMES)
         if invalid:
             raise ValueError(f"Unsupported market timeframes: {', '.join(sorted(invalid))}")
-        if "5" not in values:
-            raise ValueError("MARKET_TIMEFRAMES must include 5 for the active EMA200 strategy.")
+        if "5" not in values or "15" not in values:
+            raise ValueError("MARKET_TIMEFRAMES must include 5m strategy and 15m monitoring intervals.")
         return ",".join(values)
 
     @property
