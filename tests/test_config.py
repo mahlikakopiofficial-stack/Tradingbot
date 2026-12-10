@@ -55,7 +55,7 @@ def test_supported_fx_providers_are_accepted():
 
 @pytest.mark.parametrize("timeframes", [
     "1,5,15,30,60,240,D,W",
-    "15",
+    "5,15",
 ])
 def test_supported_market_timeframes_are_accepted(timeframes):
     assert Settings(_env_file=None, market_timeframes=timeframes).timeframe_list
