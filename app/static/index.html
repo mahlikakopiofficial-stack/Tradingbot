@@ -55,6 +55,21 @@
     <div id="strategy-footnote" class="notice">Primary strategy: completed 5m close crosses above EMA200 to enter long; bearish EMA200 state exits. Daily fixed-range POC, VAL and VAH are context levels, not entry filters.</div>
   </section>
 
+  <section class="panel" id="instrument-detail">
+    <div class="section-head"><div><p class="eyebrow">03A / PRICE STRUCTURE</p><h2>5-minute instrument chart</h2></div><span class="count-chip">EMA200 + Daily Volume Profile</span></div>
+    <div class="form-grid chart-controls">
+      <label>Market<select id="chart-asset"><option value="crypto">Crypto Spot</option><option value="forex">Forex</option></select></label>
+      <label>Instrument<input id="chart-symbol" value="BTCUSDT"></label>
+      <button id="load-chart" type="button">Load 5m chart</button>
+    </div>
+    <div id="chart-status" class="notice">Choose an instrument to load its completed 5-minute candles.</div>
+    <div class="instrument-chart-grid">
+      <div class="chart-wrap"><canvas id="instrument-chart" aria-label="Five minute candlestick chart with EMA200 and daily profile levels"></canvas></div>
+      <div class="profile-wrap"><h3>Daily volume profile</h3><canvas id="profile-chart" aria-label="Daily volume profile histogram with POC, VAH and VAL"></canvas></div>
+    </div>
+    <div class="chart-legend"><span class="legend-ema">EMA 200</span><span class="legend-poc">POC</span><span class="legend-vah">VAH</span><span class="legend-val">VAL</span></div>
+  </section>
+
   <section class="two-col" id="portfolio">
     <article class="panel">
       <div class="section-head"><div><p class="eyebrow">04 / ACCOUNT</p><h2>Paper portfolio</h2></div><span class="count-chip">SIMULATED</span></div>
