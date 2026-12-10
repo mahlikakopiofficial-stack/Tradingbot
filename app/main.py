@@ -98,6 +98,27 @@ async def signals():
     ).model_dump(mode="json") for snapshot in market.latest.values()]
 
 
+@app.get("/api/chart/{asset_class}/{symbol}")
+async def instrument_chart(asset_class: str, symbol: str):
+    asset = asset_class.strip().lower()
+    if asset not in {"crypto", "forex"}:
+        raise HTTPException(400, "asset_class must be crypto or forex")
+    key = f"{asset}:{symbol.strip().upper()}"
+    candles = market.multi_timeframe_history.get(f"{key}:5", [])
+    if not candles:
+        raise HTTPException(404, "No 5-minute candle history is available for this instrument.")
+    snapshot = market.latest.get(key)
+    if snapshot is None:
+        raise HTTPException(404, "No current market snapshot is available.")
+    signal = engine.evaluate(snapshot, candles)
+    return {
+        "paper_only": True, "symbol": symbol.strip().upper(),
+        "asset_class": asset, "timeframe": "5m",
+        "candles": candles[-180:],
+        "strategy": signal.components.get("daily_range_ema200", {}),
+    }
+
+
 @app.get("/api/automation")
 async def automation():
     return {
