@@ -45,7 +45,7 @@ class StrategyEngine:
             asset_class=snapshot.asset_class,
             score=result.get("score", 0.0),
             regime=regime,
-            components={"daily_range_ema200": result},
+            components={"daily_range_ema200": result, "volume_liquidity_strategy": result},
             quote_bid=mid * (1 - half_spread) if mid and half_spread is not None else None,
             quote_ask=mid * (1 + half_spread) if mid and half_spread is not None else None,
             rationale=result.get("rationale", [result.get("reason", "No signal")]),
