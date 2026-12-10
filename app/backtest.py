@@ -196,7 +196,7 @@ def run_backtest(candles, initial_equity=1000.0, risk_per_trade=0.0025,
 
 def run_daily_ema_backtest(
     candles, initial_equity=1000.0, max_position_notional=250.0,
-    fee_bps=6.0, slippage_bps=2.0, spread_bps=10.0,
+    fee_bps=6.0, slippage_bps=2.0, spread_bps=10.0, start_index=200,
 ):
     """Long-only 5m EMA200 crossover paper simulation; profile is context-only."""
     from app.strategies.daily_range_ema200 import DailyRangeEMA200Strategy
@@ -236,7 +236,10 @@ def run_daily_ema_backtest(
         position = None
 
     peak, max_drawdown = equity, 0.0
-    for index in range(200, len(data) - 1):
+    start_index = max(200, int(start_index))
+    if start_index >= len(data) - 1:
+        raise ValueError("Not enough post-warmup candles for the requested backtest window.")
+    for index in range(start_index, len(data) - 1):
         signal = strategy.evaluate(data[:index + 1], spread_bps=spread_bps)
         next_bar = data[index + 1]
         if position is None and signal.get("entry_allowed"):
