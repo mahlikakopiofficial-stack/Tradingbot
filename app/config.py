@@ -39,9 +39,9 @@ class Settings(BaseSettings):
     liquidity_cluster_tolerance_pct: float = Field(default=0.0015, ge=0.0001, le=0.02)
     entry_volume_multiple: float = Field(default=1.20, ge=1.0, le=5.0)
     entry_zone_tolerance_pct: float = Field(default=0.003, ge=0.0001, le=0.02)
-    strategy_timeframe: str = "15"
+    strategy_timeframe: str = "5"
     market_timeframes: str = "1,5,15,30,60,240,D,W"
-    strategy_history_limit: int = Field(default=200, ge=100, le=500)
+    strategy_history_limit: int = Field(default=500, ge=201, le=500)
     candle_refresh_seconds: int = Field(default=300, ge=30, le=3600)
 
     max_spread_bps: float = Field(default=25, gt=0, le=500)
