@@ -32,7 +32,8 @@ function renderSignals(items){
  $("#signals-table").innerHTML=items.map(item=>{
   const strategy=item.components?.daily_range_ema200||{},ind=strategy.indicators||{},action=strategy.action||"hold";
   const eligible=Boolean(strategy.entry_allowed);
-  const valueArea=ind.val==null&&ind.vah==null?"—":fmt(ind.val,6)+" / "+fmt(ind.vah,6);\n  const dailyRange=ind.daily_low==null?"—":fmt(ind.daily_low,6)+" / "+fmt(ind.daily_high,6);
+  const valueArea=ind.val==null&&ind.vah==null?"—":fmt(ind.val,6)+" / "+fmt(ind.vah,6);
+  const dailyRange=ind.daily_low==null?"—":fmt(ind.daily_low,6)+" / "+fmt(ind.daily_high,6);
   return `<tr><td><strong>${esc(item.symbol)}</strong><small class="subcell">${esc(item.asset_class)}</small></td><td><span class="tag ${action==="buy"?"good":action==="sell"?"bad":"neutral"}">${esc(action.toUpperCase())}</span></td><td>${fmt(strategy.score,3)}</td><td><span class="tag ${eligible?"good":"neutral"}">${eligible?"Eligible":"Blocked / none"}</span></td><td>${fmt(ind.ema200,6)}</td><td>${fmt(ind.poc,6)}</td><td>${valueArea}</td><td>${dailyRange}</td><td class="reason-cell">${esc(strategy.reason||"No signal details")}</td></tr>`;
  }).join("")||'<tr><td colspan="9" class="empty">No strategy output yet.</td></tr>';
 }
