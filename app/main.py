@@ -347,6 +347,8 @@ async def backtest(payload: dict):
 
 @app.get("/api/backtest/bybit/{symbol}")
 async def backtest_bybit(symbol: str, interval: str = "5", limit: int = 500):
+    if interval != "5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports 5-minute candles.")
     try:
         candles = await market.crypto.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles)
@@ -361,6 +363,8 @@ async def backtest_bybit(symbol: str, interval: str = "5", limit: int = 500):
 
 @app.get("/api/backtest/fx/{symbol}")
 async def backtest_public_fx(symbol: str, interval: str = "5", limit: int = 500):
+    if interval != "5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports 5-minute candles.")
     try:
         candles = await market.public_fx.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles, allow_short=True)
@@ -378,6 +382,8 @@ async def backtest_public_fx(symbol: str, interval: str = "5", limit: int = 500)
 
 @app.get("/api/backtest/mt5/{symbol}")
 async def backtest_mt5(symbol: str, timeframe: str = "M5", limit: int = 500):
+    if timeframe.upper() != "M5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports M5 candles.")
     try:
         candles = await market.fx.candles(symbol.upper(), timeframe, limit)
         result = _run_backtest(candles, allow_short=True)
