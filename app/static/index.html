@@ -3,87 +3,127 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>MAHLIKA Institutional Trader</title>
+  <meta name="theme-color" content="#07111f">
+  <title>MAHLIKA | Institutional Research Terminal</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>
-  <div><small>MAHLIKA / QUANTITATIVE RESEARCH</small><h1>Institutional Trader</h1></div>
-  <b>PAPER ONLY · AUTO ENTRY DISABLED</b>
-</header>
-<main>
-  <div class="cards">
-    <article>Paper equity<strong id="equity">$1,000</strong></article>
-    <article>Cash<strong id="cash">—</strong></article>
-    <article>Realized P&amp;L<strong id="pnl">—</strong></article>
-    <article>Gross exposure<strong id="gross">—</strong></article>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="MAHLIKA home">
+    <span class="brand-mark">M</span>
+    <span><small>MAHLIKA / QUANTITATIVE RESEARCH</small><strong>Institutional Terminal</strong></span>
+  </a>
+  <div class="top-status">
+    <span class="status-pill"><i></i> PAPER ENVIRONMENT</span>
+    <span id="system-status" class="status-text">Connecting…</span>
+    <span class="status-pill muted">AUTO ENTRY OFF</span>
   </div>
-  <section>
-    <h2>Live market monitor</h2>
-    <table><thead><tr><th>Symbol</th><th>Class</th><th>Bid</th><th>Ask</th><th>Spread bps</th><th>Depth</th><th>Source</th></tr></thead><tbody id="markets"></tbody></table>
+</header>
+<nav class="nav">
+  <a href="#overview">Overview</a><a href="#markets">Markets</a><a href="#signals">Strategy</a>
+  <a href="#portfolio">Portfolio</a><a href="#research">Research</a><a href="#orders">Orders</a>
+</nav>
+<main>
+  <section id="overview" class="hero">
+    <div><p class="eyebrow">MARKET RESEARCH & PAPER EXECUTION</p><h1>Market intelligence,<br><em>without live execution risk.</em></h1>
+      <p class="subhead">Crypto Spot and forex monitoring, completed-candle strategy signals, risk controls and historical simulation in one local terminal.</p></div>
+    <div class="hero-meta"><span class="live-dot"></span><span id="last-updated">Waiting for market data</span><small>Refreshes every 5 seconds</small></div>
   </section>
-  <section>
-    <h2>Multi-timeframe coverage</h2>
-    <p>Intervals: 1m · 5m · 15m · 30m · 1h · 4h · 1d · 1w. The 15m series remains the primary signal timeframe.</p>
-    <pre id="timeframes">Loading candle coverage…</pre>
+
+  <section class="metric-grid" aria-label="Paper account summary">
+    <article class="metric"><span>Paper equity</span><strong id="equity">$1,000.00</strong><small>Starting virtual balance</small></article>
+    <article class="metric"><span>Available cash</span><strong id="cash">—</strong><small>After simulated positions</small></article>
+    <article class="metric"><span>Realized P&amp;L</span><strong id="pnl">—</strong><small>Closed simulated trades</small></article>
+    <article class="metric"><span>Gross exposure</span><strong id="gross">—</strong><small id="exposure-note">Paper portfolio</small></article>
   </section>
-  <section>
-    <h2>Strategy intelligence</h2>
-    <table><thead><tr><th>Symbol</th><th>Score</th><th>Action</th><th>POC</th><th>VAL / VAH</th><th>Sell-side pools</th><th>Buy-side pools</th><th>Volume / 20-bar avg</th></tr></thead><tbody id="signals"></tbody></table>
+
+  <section class="panel" id="markets">
+    <div class="section-head"><div><p class="eyebrow">01 / MARKET DATA</p><h2>Live market monitor</h2></div><span id="market-count" class="count-chip">0 instruments</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Instrument</th><th>Market</th><th>Last / Mid</th><th>Bid</th><th>Ask</th><th>Spread</th><th>Depth</th><th>Feed</th><th>Freshness</th></tr></thead><tbody id="markets-table"><tr><td colspan="9" class="empty">Waiting for market snapshots…</td></tr></tbody></table></div>
   </section>
-  <section class="columns">
-    <div><h2>Paper positions</h2><div id="positions">None</div></div>
-    <div><h2>Feed status</h2><div id="health">Loading…</div></div>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">02 / DATA COVERAGE</p><h2>Multi-timeframe feed health</h2></div><span id="readiness-chip" class="count-chip">Checking readiness</span></div>
+    <div id="timeframe-grid" class="timeframe-grid"><div class="empty">Loading configured intervals…</div></div>
+    <div id="readiness-details" class="notice">Checking market feeds and completed candle histories…</div>
   </section>
-  <section><h2>Automatic paper activity</h2><div id="automation">Loading…</div></section>
-  <section>
-    <h2>Historical backtest</h2>
-    <p>Fetch public crypto candles from Bybit and indicative public FX history from Yahoo Finance, subject to provider limits. These endpoints only retrieve data and simulate results.</p>
-    <div class="backtest-controls">
-      <input id="backtest-symbol" value="BTCUSDT" aria-label="Symbol">
-      <select id="backtest-interval">
-        <option value="1">1 minute</option><option value="5">5 minutes</option>
-        <option value="15" selected>15 minutes</option><option value="30">30 minutes</option>
-        <option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option>
-      </select>
-      <button id="run-bybit" type="button">Fetch Bybit &amp; backtest</button>
+
+  <section class="panel" id="signals">
+    <div class="section-head"><div><p class="eyebrow">03 / SIGNAL ENGINE</p><h2>Strategy intelligence</h2></div><span class="count-chip">Volume Profile + Liquidity Sweep</span></div>
+    <p class="panel-note">Signals are research outputs, not trade recommendations. Entry eligibility is separately gated by feed quality, spread and market rules.</p>
+    <div class="table-wrap"><table><thead><tr><th>Instrument</th><th>Action</th><th>Score</th><th>Entry gate</th><th>POC</th><th>Value area</th><th>Volume ratio</th><th>Reason</th></tr></thead><tbody id="signals-table"><tr><td colspan="8" class="empty">Waiting for completed candles…</td></tr></tbody></table></div>
+    <div id="strategy-footnote" class="notice">Primary strategy timeframe: 15m. Other intervals are monitored but are not currently mandatory entry confirmations.</div>
+  </section>
+
+  <section class="two-col" id="portfolio">
+    <article class="panel">
+      <div class="section-head"><div><p class="eyebrow">04 / ACCOUNT</p><h2>Paper portfolio</h2></div><span class="count-chip">SIMULATED</span></div>
+      <div class="risk-grid">
+        <div><span>Daily drawdown</span><strong id="daily-dd">—</strong></div>
+        <div><span>Daily loss limit</span><strong id="daily-limit">—</strong></div>
+        <div><span>Risk lock</span><strong id="risk-lock">—</strong></div>
+        <div><span>Open positions</span><strong id="position-count">0</strong></div>
+      </div>
+      <h3>Open positions</h3><div class="table-wrap"><table><thead><tr><th>Instrument</th><th>Side</th><th>Quantity</th><th>Average</th><th>Mark</th></tr></thead><tbody id="positions-table"><tr><td colspan="5" class="empty">No open positions</td></tr></tbody></table></div>
+    </article>
+    <article class="panel">
+      <div class="section-head"><div><p class="eyebrow">05 / EQUITY TRACKING</p><h2>Paper equity curve</h2></div><span class="count-chip">SQLite history</span></div>
+      <div class="chart-wrap"><canvas id="equity-chart" aria-label="Paper equity history chart"></canvas><div id="chart-empty" class="chart-empty">Equity history will appear as the paper account records updates.</div></div>
+      <div id="risk-summary" class="notice">Risk limits load from the active local configuration.</div>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">06 / AUTOMATION</p><h2>Paper engine activity</h2></div><span id="automation-status" class="count-chip">Disabled</span></div>
+    <div id="automation-events" class="event-list"><div class="empty">No activity yet.</div></div>
+  </section>
+
+  <section class="panel" id="research">
+    <div class="section-head"><div><p class="eyebrow">07 / QUANT RESEARCH</p><h2>Historical backtesting</h2></div><span class="count-chip">Simulation only</span></div>
+    <p class="panel-note">Historical tests use completed OHLCV candles and modeled fees/slippage. Public FX history is indicative and may contain tick volume rather than centralized traded volume.</p>
+    <div class="form-grid">
+      <label>Bybit Spot symbol<input id="backtest-symbol" value="BTCUSDT"></label>
+      <label>Interval<select id="backtest-interval"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></label>
+      <button id="run-bybit" type="button">Run Bybit test</button>
     </div>
-    <div class="backtest-controls">
-      <input id="public-fx-symbol" value="EURUSD" aria-label="Public FX symbol">
-      <select id="public-fx-interval">
-        <option value="1">1 minute</option><option value="5">5 minutes</option>
-        <option value="15" selected>15 minutes</option><option value="30">30 minutes</option>
-        <option value="60">1 hour</option><option value="240">4 hours</option>
-        <option value="D">1 day</option><option value="W">1 week</option>
-      </select>
-      <button id="run-public-fx" type="button">Fetch public FX &amp; backtest</button>
+    <div class="form-grid">
+      <label>Public FX pair<input id="public-fx-symbol" value="EURUSD"></label>
+      <label>FX interval<select id="public-fx-interval"><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></label>
+      <button id="run-public-fx" type="button">Run public FX test</button>
     </div>
-    <div class="backtest-controls">
-      <input id="mt5-symbol" value="EURUSD" aria-label="MT5 FX symbol">
-      <select id="mt5-timeframe">
-        <option>M1</option><option>M5</option><option selected>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option>
-      </select>
-      <button id="run-mt5" type="button">Fetch MT5 FX &amp; backtest</button>
+    <div class="form-grid">
+      <label>MT5 symbol<input id="mt5-symbol" value="EURUSD"></label>
+      <label>MT5 timeframe<select id="mt5-timeframe"><option>M1</option><option>M5</option><option selected>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option></select></label>
+      <button id="run-mt5" type="button">Run MT5 test</button>
     </div>
-    <p>Or paste at least 40 chronological OHLCV candles as a JSON array:</p>
-    <textarea id="backtest-input" rows="8" placeholder='[{"timestamp":"2026-01-01T00:00:00Z","open":100,"high":101,"low":99,"close":100.5,"volume":500}]'></textarea>
-    <button id="run-backtest" type="button">Run pasted-data backtest</button>
-    <pre id="backtest-result"></pre>
+    <details class="advanced"><summary>Advanced: test a supplied dataset</summary><p>Paste at least 40 chronologically ordered OHLCV candles.</p><textarea id="backtest-input" rows="7" placeholder='[{"timestamp":"2026-01-01T00:00:00Z","open":100,"high":101,"low":99,"close":100.5,"volume":500}]'></textarea><button id="run-backtest" type="button">Run supplied-data test</button></details>
+    <pre id="backtest-result" class="result-box">Choose a data source to run a historical simulation.</pre>
   </section>
-  <section>
-    <h2>Manual paper order</h2>
-    <form id="order">
-      <select name="asset_class"><option value="crypto">Crypto</option><option value="forex">Forex</option></select>
-      <input name="symbol" placeholder="BTCUSDT" required>
-      <select name="side"><option>buy</option><option>sell</option></select>
-      <input name="quantity" type="number" min="0.00000001" step="any" placeholder="Quantity" required>
-      <button>Simulate</button>
-    </form>
-    <pre id="result"></pre>
+
+  <section class="two-col" id="orders">
+    <article class="panel">
+      <div class="section-head"><div><p class="eyebrow">08 / SIMULATED EXECUTION</p><h2>Manual paper order</h2></div></div>
+      <form id="order-form" class="order-form">
+        <label>Market<select name="asset_class"><option value="crypto">Crypto Spot</option><option value="forex">Forex</option></select></label>
+        <label>Symbol<input name="symbol" placeholder="BTCUSDT / EURUSD" required></label>
+        <label>Side<select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+        <label>Quantity<input name="quantity" type="number" min="0.00000001" step="any" placeholder="Quantity" required></label>
+        <button type="submit">Simulate paper order</button>
+      </form>
+      <pre id="order-result" class="result-box">No order submitted.</pre>
+    </article>
+    <article class="panel">
+      <div class="section-head"><div><p class="eyebrow">09 / EVENT LOG</p><h2>Recent paper orders</h2></div></div>
+      <div class="table-wrap"><table><thead><tr><th>Time</th><th>Instrument</th><th>Side</th><th>Qty</th><th>Status</th><th>Fill</th></tr></thead><tbody id="orders-table"><tr><td colspan="6" class="empty">No paper orders yet.</td></tr></tbody></table></div>
+    </article>
   </section>
-  <section><h2>Recent paper orders</h2><div id="orders">None</div></section>
+
+  <section class="panel">
+    <div class="section-head"><div><p class="eyebrow">10 / SYSTEM DIAGNOSTICS</p><h2>Service and feed diagnostics</h2></div></div>
+    <div id="diagnostics" class="diagnostics-grid"><div class="empty">Loading system checks…</div></div>
+  </section>
 </main>
-<footer>Simulation only. Historical results do not predict future outcomes. No live order pathway exists.</footer>
+<footer><strong>MAHLIKA Institutional Trader</strong><span>Local research terminal · Paper-only · No live order routing</span><span>Historical performance does not predict future results.</span></footer>
 <script src="/static/app.js"></script>
 </body>
 </html>
