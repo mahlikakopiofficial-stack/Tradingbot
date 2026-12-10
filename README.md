@@ -8,9 +8,9 @@ An independent **crypto + forex market research and paper-trading simulator**. I
 
 - Public Bybit Spot order-book monitoring over REST + WebSocket.
 - Optional MetaTrader 5 read-only FX quotes and historical rates.
-- Completed-candle volume profile (POC, VAH, VAL, HVNs and LVNs) plus repeated swing-high/low liquidity-sweep entry strategy.
-- Unified dashboard and automatic paper engine using the Volume Profile + Liquidity Sweep research strategy.
-- Separate historical 5-minute HH/HL and LL/LH structure-breakout backtest runner with EMA200 and relative-volume filters.
+- Daily fixed-range Volume Profile (POC, VAH, VAL, daily high/low and histogram) displayed with a 5-minute EMA200 overlay.
+- Unified dashboard and automatic paper engine using a long-only 5m EMA200 cross strategy; bearish EMA200 state exits simulated longs.
+- Historical and walk-forward paper backtests use the same daily-profile EMA200 strategy, with fees, spread and slippage assumptions.
 - Automatic simulated entries and exits: stop, target, trailing stop and opposite-signal exit.
 - Paper account with fee/slippage simulation, mark-to-market equity and SQLite persistence.
 - Risk guardrails: per-position notional, gross exposure, per-trade risk, daily loss lockout and stale-data rejection.
@@ -62,7 +62,7 @@ The app binds to `127.0.0.1` by default, so it is local to the machine. The isol
 ### Crypto
 Bybit public Spot market data is used for BTCUSDT, ETHUSDT and SOLUSDT by default. No API key is required for public quotes or historical candles. Historical crypto backtests can be launched from the dashboard or:
 
-`GET /api/backtest/bybit/BTCUSDT?interval=15&limit=200`
+`GET /api/backtest/bybit/BTCUSDT?interval=5&limit=500`
 
 Supported intervals include 1, 3, 5, 15, 30, 60, 120, 240, 360, 720 minutes, D, W and M.
 
@@ -73,19 +73,19 @@ Forex quote and historical data default to a best-effort public Yahoo Finance ch
 
 Set `FX_PROVIDER=mt5` in `.env`, ensure the terminal is running and the required symbols are visible, then restart the app. MT5 backtests use closed candles only:
 
-`GET /api/backtest/mt5/EURUSD?timeframe=M15&limit=200`
+`GET /api/backtest/mt5/EURUSD?timeframe=M5&limit=500`
 
 Supported timeframes: M1, M5, M15, M30, H1, H4 and D1. A broker may use different symbol suffixes.
 
 ## Automation behaviour
 
-The live dashboard's existing paper engine uses the completed-candle Volume Profile + Liquidity Sweep strategy. Its default crypto history is 100 completed 15-minute candles. It builds POC, VAH, VAL, high-volume nodes and low-volume nodes, then identifies repeated swing-high and swing-low liquidity pools. An entry candidate requires a sweep and reclaim/rejection at a relevant profile area, above-average candle volume and an acceptable spread.
+The active paper engine uses **Daily Fixed-Range Volume Profile + 5m EMA200**. It calculates EMA200 from completed 5-minute closes and displays the developing daily POC, VAH, VAL, daily high/low and volume histogram. A long paper entry is signalled only when a completed 5m candle crosses from below to above EMA200. A bearish cross or price below a falling EMA200 signals exit. The strategy is long-only for crypto and forex; bearish signals never open shorts.
 
-The separate historical research runner uses a 5-minute three-swing structure-breakout strategy: three successively higher confirmed swing highs and lows for a bullish setup, or three successively lower confirmed swing lows and highs for a bearish setup. A completed-candle close must break the latest confirmed swing level; EMA200 and relative-volume confirmation are required. Swing points use two bars on each side and are not usable until the right-side confirmation bars have closed. Spot backtests keep shorts disabled. The runner enters no earlier than the next candle open and models ATR-based stops, targets, trailing stops, fees, spread and slippage. It is not the same strategy as the dashboard's existing Volume Profile + Liquidity Sweep paper engine.
+The daily profile resets at the provider candle timestamp's date boundary. Volume-at-price is approximated by distributing each candle's reported volume across its high-low range. If a provider has no positive volume, the profile is marked unavailable while EMA200 signals remain independently evaluable. FX volume may be tick volume, not centralized traded volume. POC/VAH/VAL are contextual chart levels and do not currently filter EMA200 entries.
 
-The market service collects completed-candle histories for 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w. The 15m series remains the primary input for the dashboard strategy; other timeframes are exposed for analysis and are not yet mandatory entry confirmations. Four-hour FX candles are aggregated from completed hourly bars. The live loop refreshes completed-candle history periodically and evaluates it against fresh public quotes. Paper entries execute from the next fresh quote after the signal candle, and the same completed signal candle cannot repeatedly trigger entries. Stops, targets and trailing stops use completed-candle true-range ATR. The live paper engine and the separate historical structure-breakout runner are intentionally documented as distinct strategies.
+The market service collects 1m, 5m, 15m, 30m, 1h, 4h, 1d and 1w histories; the 5m series is the active strategy input. The instrument chart endpoint, `GET /api/chart/crypto/BTCUSDT`, returns recent 5m candles with the EMA200 series and daily profile data. Paper entries execute from the next fresh quote after the completed signal candle. The same completed signal candle cannot repeatedly trigger entries. ATR-based protective stop/target controls and portfolio risk limits remain separate safeguards.
 
-The profile distributes each candle's volume evenly across its high-low range, so it is an OHLCV estimate rather than tick-level volume-at-price. Liquidity pools are inferred from repeated confirmed swing highs/lows, not actual global stop-order locations. Neither approach guarantees execution or profitable results.
+The historical runner `scripts/backtest_30d.py` and walk-forward endpoint use the same long-only EMA200 strategy. Historical tests model next-candle execution, fees, spread and slippage; they do not prove a positive edge or predict future performance.
 
 ## Risk defaults
 
