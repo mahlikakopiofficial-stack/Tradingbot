@@ -33,6 +33,9 @@ jobs:
       - name: Ruff
         working-directory: source
         run: ruff check app tests
+      - name: JavaScript syntax check
+        working-directory: source
+        run: node --check app/static/app.js
       - name: Pytest
         working-directory: source
         run: pytest -q
