@@ -16,7 +16,7 @@ The profile resets when the provider's candle timestamp changes to a new calenda
 - Value Area Low (VAL)
 - Volume-at-price histogram bins
 
-The default profile uses 32 price bins and a 70% value area. Because the available feed is candle OHLCV rather than individual trades, each candle's reported volume is distributed evenly across its high-low range. This is an approximation, not exchange-native volume-at-price. FX volume can be tick volume and is not centralized traded volume.
+The default profile uses 32 price bins and a 70% value area. Because the available feed is candle OHLCV rather than individual trades, each candle's reported volume is distributed evenly across its high-low range. This is an approximation, not exchange-native volume-at-price. FX volume can be tick volume and is not centralized traded volume. If a provider reports no positive volume, the profile is marked unavailable while EMA200 signals remain independently evaluable.
 
 ## Signal rules
 
