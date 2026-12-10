@@ -171,4 +171,5 @@ $("#order-form").addEventListener("submit",async event=>{
  finally{button.disabled=false;button.textContent="Simulate paper order"}
 });
 window.addEventListener("resize",()=>get("/api/equity").then(drawEquity).catch(()=>{}));
-$("#load-chart").addEventListener("click",loadInstrumentChart);\nrefresh();setInterval(refresh,5000);
+$("#load-chart").addEventListener("click",loadInstrumentChart);
+refresh();setInterval(refresh,5000);
