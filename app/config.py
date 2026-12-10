@@ -39,9 +39,9 @@ class Settings(BaseSettings):
     liquidity_cluster_tolerance_pct: float = Field(default=0.0015, ge=0.0001, le=0.02)
     entry_volume_multiple: float = Field(default=1.20, ge=1.0, le=5.0)
     entry_zone_tolerance_pct: float = Field(default=0.003, ge=0.0001, le=0.02)
-    strategy_timeframe: str = "15"
+    strategy_timeframe: str = "5"
     market_timeframes: str = "1,5,15,30,60,240,D,W"
-    strategy_history_limit: int = Field(default=200, ge=100, le=500)
+    strategy_history_limit: int = Field(default=500, ge=100, le=500)
     candle_refresh_seconds: int = Field(default=300, ge=30, le=3600)
 
     max_spread_bps: float = Field(default=25, gt=0, le=500)
@@ -85,12 +85,19 @@ class Settings(BaseSettings):
             raise ValueError("FX_PROVIDER must be 'manual', 'mt5', or 'public'.")
         return normalized
 
+    @field_validator("strategy_history_limit")
+    @classmethod
+    def ensure_ema_history(cls, value):
+        # Older local .env files may still request 200; EMA200 needs one
+        # additional completed candle to detect a cross without lookahead.
+        return max(201, value)
+
     @field_validator("strategy_timeframe")
     @classmethod
     def validate_strategy_timeframe(cls, value):
         if value not in SUPPORTED_MARKET_TIMEFRAMES:
             raise ValueError("Unsupported Bybit strategy timeframe.")
-        return value
+        return "5"
 
     @field_validator("market_timeframes")
     @classmethod
@@ -101,8 +108,8 @@ class Settings(BaseSettings):
         invalid = set(values) - set(SUPPORTED_MARKET_TIMEFRAMES)
         if invalid:
             raise ValueError(f"Unsupported market timeframes: {', '.join(sorted(invalid))}")
-        if "15" not in values:
-            raise ValueError("MARKET_TIMEFRAMES must include 15 for the primary strategy.")
+        if "5" not in values or "15" not in values:
+            raise ValueError("MARKET_TIMEFRAMES must include 5m strategy and 15m monitoring intervals.")
         return ",".join(values)
 
     @property

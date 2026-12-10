@@ -5,7 +5,7 @@ from app.config import get_settings
 from app.db import load_runtime_state, save_runtime_state
 from app.models import PaperOrderRequest
 from app.portfolio import allocate_signal_budgets
-from app.strategies.volume_liquidity import VolumeLiquidityStrategy
+from app.strategies.daily_range_ema200 import DailyRangeEMA200Strategy
 
 
 class AutoTrader:
@@ -14,7 +14,7 @@ class AutoTrader:
     def __init__(self, broker):
         self.cfg = get_settings()
         self.broker = broker
-        self.strategy = VolumeLiquidityStrategy(**self.cfg.strategy_parameters())
+        self.strategy = DailyRangeEMA200Strategy(max_spread_bps=self.cfg.max_spread_bps)
         saved = load_runtime_state("auto_trader", {}) or {}
         self.history = defaultdict(lambda: deque(maxlen=240))
         for key, values in saved.get("history", {}).items():
@@ -201,7 +201,7 @@ class AutoTrader:
             }
             if signal_timestamp:
                 self.last_entry_candle[key] = signal_timestamp
-            self.event("entry", snapshot.symbol, "volume-profile/liquidity confluence approved")
+            self.event("entry", snapshot.symbol, "5m EMA200 bullish cross with daily fixed-range volume profile recorded")
             return {"action": "entry", "order": order,
                     "stop": self.state[key]["stop"], "target": self.state[key]["target"]}
         except ValueError as exc:

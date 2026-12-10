@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.auto_trader import AutoTrader
-from app.backtest import run_backtest
+from app.backtest import run_daily_ema_backtest
 from app.config import get_settings
 from app.db import equity_history, list_orders
 from app.market.service import MarketService
@@ -98,14 +98,35 @@ async def signals():
     ).model_dump(mode="json") for snapshot in market.latest.values()]
 
 
+@app.get("/api/chart/{asset_class}/{symbol}")
+async def instrument_chart(asset_class: str, symbol: str):
+    asset = asset_class.strip().lower()
+    if asset not in {"crypto", "forex"}:
+        raise HTTPException(400, "asset_class must be crypto or forex")
+    key = f"{asset}:{symbol.strip().upper()}"
+    candles = market.multi_timeframe_history.get(f"{key}:5", [])
+    if not candles:
+        raise HTTPException(404, "No 5-minute candle history is available for this instrument.")
+    snapshot = market.latest.get(key)
+    if snapshot is None:
+        raise HTTPException(404, "No current market snapshot is available.")
+    signal = engine.evaluate(snapshot, candles)
+    return {
+        "paper_only": True, "symbol": symbol.strip().upper(),
+        "asset_class": asset, "timeframe": "5m",
+        "candles": candles[-180:],
+        "strategy": signal.components.get("daily_range_ema200", {}),
+    }
+
+
 @app.get("/api/automation")
 async def automation():
     return {
         "enabled": auto.enabled, "paper_only": True, "events": auto.events,
         "positions": list(broker.positions.values()),
         "pending_orders": broker.pending_orders,
-        "strategy": "Volume profile POC/VAH/VAL/HVN/LVN + liquidity sweep/reclaim/rejection + volume confirmation",
-        "strategy_parameters": cfg.strategy_parameters(),
+        "strategy": "Daily fixed-range Volume Profile POC/VAH/VAL + 5m EMA200 long-only cross; bearish EMA200 state exits longs",
+        "strategy_parameters": {"ema_period": 200, "timeframe": "5m", "profile_bins": 32, "value_area_fraction": 0.70, "direction": "long_only"},
         "strategy_timeframe": cfg.strategy_timeframe,
         "market_timeframes": cfg.timeframe_list,
         "multi_timeframe_history": {key: len(value) for key, value in market.multi_timeframe_history.items()},
@@ -226,7 +247,7 @@ async def readiness():
             else "MT5 setup and symbol mapping before adding forex data",
             "SQLite backup and restore drill on the target machine",
             "Multi-hour reconnect and browser visual check on the target machine",
-            "Review volume-profile and liquidity-sweep signals on completed target-market candles",
+            "Review daily fixed-range profile and 5m EMA200 signals on completed target-market candles",
         ],
     }
 
@@ -285,13 +306,13 @@ async def paper_order(request: PaperOrderRequest):
 
 
 def _run_backtest(candles, allow_short=False):
-    return run_backtest(
-        candles, initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
-        max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
-        slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
-        target_atr_multiple=cfg.target_atr_multiple,
-        trailing_atr_multiple=cfg.trailing_atr_multiple,
-        allow_short=allow_short,
+    # Compatibility argument is intentionally ignored: this strategy is long-only.
+    del allow_short
+    return run_daily_ema_backtest(
+        candles, initial_equity=cfg.initial_equity,
+        max_position_notional=cfg.max_position_notional,
+        fee_bps=cfg.taker_fee_bps, slippage_bps=cfg.sim_slippage_bps,
+        spread_bps=10.0,
     )
 
 
@@ -304,13 +325,10 @@ async def backtest_walk_forward(payload: dict):
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
-            min_train_bars=payload.get("min_train_bars", 100),
-            initial_equity=cfg.initial_equity, risk_per_trade=cfg.risk_per_trade,
+            min_train_bars=payload.get("min_train_bars", 200),
+            initial_equity=cfg.initial_equity,
             max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
-            slippage_bps=cfg.sim_slippage_bps, stop_atr_multiple=cfg.stop_atr_multiple,
-            target_atr_multiple=cfg.target_atr_multiple,
-            trailing_atr_multiple=cfg.trailing_atr_multiple,
-            allow_short=allow_short,
+            slippage_bps=cfg.sim_slippage_bps, spread_bps=10.0,
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -328,7 +346,9 @@ async def backtest(payload: dict):
 
 
 @app.get("/api/backtest/bybit/{symbol}")
-async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
+async def backtest_bybit(symbol: str, interval: str = "5", limit: int = 500):
+    if interval != "5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports 5-minute candles.")
     try:
         candles = await market.crypto.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles)
@@ -342,7 +362,9 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
 
 
 @app.get("/api/backtest/fx/{symbol}")
-async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200):
+async def backtest_public_fx(symbol: str, interval: str = "5", limit: int = 500):
+    if interval != "5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports 5-minute candles.")
     try:
         candles = await market.public_fx.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles, allow_short=True)
@@ -359,7 +381,9 @@ async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200
 
 
 @app.get("/api/backtest/mt5/{symbol}")
-async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
+async def backtest_mt5(symbol: str, timeframe: str = "M5", limit: int = 500):
+    if timeframe.upper() != "M5":
+        raise HTTPException(400, "The active EMA200 strategy backtest only supports M5 candles.")
     try:
         candles = await market.fx.candles(symbol.upper(), timeframe, limit)
         result = _run_backtest(candles, allow_short=True)

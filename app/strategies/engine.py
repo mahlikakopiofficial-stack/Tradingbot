@@ -1,5 +1,5 @@
 from app.models import Signal
-from app.strategies.volume_liquidity import VolumeLiquidityStrategy
+from app.strategies.daily_range_ema200 import DailyRangeEMA200Strategy
 
 
 class StrategyEngine:
@@ -8,7 +8,7 @@ class StrategyEngine:
     def __init__(self):
         from app.config import get_settings
         self.cfg = get_settings()
-        self.strategy = VolumeLiquidityStrategy(**self.cfg.strategy_parameters())
+        self.strategy = DailyRangeEMA200Strategy(max_spread_bps=self.cfg.max_spread_bps)
 
     def evaluate(self, snapshot, candles=None):
         try:
@@ -45,7 +45,7 @@ class StrategyEngine:
             asset_class=snapshot.asset_class,
             score=result.get("score", 0.0),
             regime=regime,
-            components={"volume_liquidity_strategy": result},
+            components={"daily_range_ema200": result, "volume_liquidity_strategy": result},
             quote_bid=mid * (1 - half_spread) if mid and half_spread is not None else None,
             quote_ask=mid * (1 + half_spread) if mid and half_spread is not None else None,
             rationale=result.get("rationale", [result.get("reason", "No signal")]),
