@@ -93,7 +93,7 @@ async function showBacktest(url){
 }
 $("#run-bybit").addEventListener("click",()=>{const symbol=encodeURIComponent($("#backtest-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#backtest-interval").value);showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=500")});
 $("#run-public-fx").addEventListener("click",()=>{const symbol=encodeURIComponent($("#public-fx-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#public-fx-interval").value);showBacktest("/api/backtest/fx/"+symbol+"?interval="+interval+"&limit=500")});
-$("#run-mt5").addEventListener("click",()=>{const symbol=encodeURIComponent($("#mt5-symbol").value.trim().toUpperCase());const timeframe=encodeURIComponent($("#mt5-timeframe").value);showBacktest("/api/backtest/mt5/"+symbol+"?timeframe="+timeframe+"&limit=200")});
+$("#run-mt5").addEventListener("click",()=>{const symbol=encodeURIComponent($("#mt5-symbol").value.trim().toUpperCase());const timeframe=encodeURIComponent($("#mt5-timeframe").value);showBacktest("/api/backtest/mt5/"+symbol+"?timeframe="+timeframe+"&limit=500")});
 $("#run-backtest").addEventListener("click",async()=>{
  const output=$("#backtest-result");
  try{const candles=JSON.parse($("#backtest-input").value);const response=await fetch("/api/backtest",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({candles})});const result=await response.json();if(!response.ok)throw Error(result.detail||"Backtest failed");output.textContent=JSON.stringify(result,null,2)}
