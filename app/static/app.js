@@ -30,11 +30,11 @@ function renderMarkets(items){
 }
 function renderSignals(items){
  $("#signals-table").innerHTML=items.map(item=>{
-  const strategy=item.components?.volume_liquidity_strategy||{},ind=strategy.indicators||{},action=strategy.action||"hold";
+  const strategy=item.components?.daily_range_ema200||{},ind=strategy.indicators||{},action=strategy.action||"hold";
   const eligible=Boolean(strategy.entry_allowed);
-  const valueArea=ind.val==null&&ind.vah==null?"—":fmt(ind.val,6)+" / "+fmt(ind.vah,6);
-  return `<tr><td><strong>${esc(item.symbol)}</strong><small class="subcell">${esc(item.asset_class)}</small></td><td><span class="tag ${action==="buy"?"good":action==="sell"?"bad":"neutral"}">${esc(action.toUpperCase())}</span></td><td>${fmt(strategy.score,3)}</td><td><span class="tag ${eligible?"good":"neutral"}">${eligible?"Eligible":"Blocked / none"}</span></td><td>${fmt(ind.poc,6)}</td><td>${valueArea}</td><td>${ind.volume_ratio==null?"—":fmt(ind.volume_ratio,2)+"x"}</td><td class="reason-cell">${esc(strategy.reason||"No signal details")}</td></tr>`;
- }).join("")||'<tr><td colspan="8" class="empty">No strategy output yet.</td></tr>';
+  const valueArea=ind.val==null&&ind.vah==null?"—":fmt(ind.val,6)+" / "+fmt(ind.vah,6);\n  const dailyRange=ind.daily_low==null?"—":fmt(ind.daily_low,6)+" / "+fmt(ind.daily_high,6);
+  return `<tr><td><strong>${esc(item.symbol)}</strong><small class="subcell">${esc(item.asset_class)}</small></td><td><span class="tag ${action==="buy"?"good":action==="sell"?"bad":"neutral"}">${esc(action.toUpperCase())}</span></td><td>${fmt(strategy.score,3)}</td><td><span class="tag ${eligible?"good":"neutral"}">${eligible?"Eligible":"Blocked / none"}</span></td><td>${fmt(ind.ema200,6)}</td><td>${fmt(ind.poc,6)}</td><td>${valueArea}</td><td>${dailyRange}</td><td class="reason-cell">${esc(strategy.reason||"No signal details")}</td></tr>`;
+ }).join("")||'<tr><td colspan="9" class="empty">No strategy output yet.</td></tr>';
 }
 function renderTimeframes(data){
  const counts=data.history_counts||{},missing=new Set(data.missing||[]);
@@ -91,8 +91,8 @@ async function showBacktest(url){
  try{const response=await fetch(url);const result=await response.json();if(!response.ok)throw Error(result.detail||"Backtest failed");output.textContent=JSON.stringify(result,null,2)}
  catch(error){output.textContent=error.message}
 }
-$("#run-bybit").addEventListener("click",()=>{const symbol=encodeURIComponent($("#backtest-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#backtest-interval").value);showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=200")});
-$("#run-public-fx").addEventListener("click",()=>{const symbol=encodeURIComponent($("#public-fx-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#public-fx-interval").value);showBacktest("/api/backtest/fx/"+symbol+"?interval="+interval+"&limit=200")});
+$("#run-bybit").addEventListener("click",()=>{const symbol=encodeURIComponent($("#backtest-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#backtest-interval").value);showBacktest("/api/backtest/bybit/"+symbol+"?interval="+interval+"&limit=500")});
+$("#run-public-fx").addEventListener("click",()=>{const symbol=encodeURIComponent($("#public-fx-symbol").value.trim().toUpperCase());const interval=encodeURIComponent($("#public-fx-interval").value);showBacktest("/api/backtest/fx/"+symbol+"?interval="+interval+"&limit=500")});
 $("#run-mt5").addEventListener("click",()=>{const symbol=encodeURIComponent($("#mt5-symbol").value.trim().toUpperCase());const timeframe=encodeURIComponent($("#mt5-timeframe").value);showBacktest("/api/backtest/mt5/"+symbol+"?timeframe="+timeframe+"&limit=200")});
 $("#run-backtest").addEventListener("click",async()=>{
  const output=$("#backtest-result");
