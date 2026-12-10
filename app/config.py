@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     def validate_strategy_timeframe(cls, value):
         if value not in SUPPORTED_MARKET_TIMEFRAMES:
             raise ValueError("Unsupported Bybit strategy timeframe.")
-        return value
+        return "5"
 
     @field_validator("market_timeframes")
     @classmethod
@@ -101,8 +101,8 @@ class Settings(BaseSettings):
         invalid = set(values) - set(SUPPORTED_MARKET_TIMEFRAMES)
         if invalid:
             raise ValueError(f"Unsupported market timeframes: {', '.join(sorted(invalid))}")
-        if "15" not in values:
-            raise ValueError("MARKET_TIMEFRAMES must include 15 for the primary strategy.")
+        if "5" not in values:
+            raise ValueError("MARKET_TIMEFRAMES must include 5 for the active EMA200 strategy.")
         return ",".join(values)
 
     @property
