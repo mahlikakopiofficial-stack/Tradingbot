@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     entry_zone_tolerance_pct: float = Field(default=0.003, ge=0.0001, le=0.02)
     strategy_timeframe: str = "5"
     market_timeframes: str = "1,5,15,30,60,240,D,W"
-    strategy_history_limit: int = Field(default=500, ge=201, le=500)
+    strategy_history_limit: int = Field(default=500, ge=100, le=500)
     candle_refresh_seconds: int = Field(default=300, ge=30, le=3600)
 
     max_spread_bps: float = Field(default=25, gt=0, le=500)
@@ -84,6 +84,13 @@ class Settings(BaseSettings):
         if normalized not in {"manual", "mt5", "public"}:
             raise ValueError("FX_PROVIDER must be 'manual', 'mt5', or 'public'.")
         return normalized
+
+    @field_validator("strategy_history_limit")
+    @classmethod
+    def ensure_ema_history(cls, value):
+        # Older local .env files may still request 200; EMA200 needs one
+        # additional completed candle to detect a cross without lookahead.
+        return max(201, value)
 
     @field_validator("strategy_timeframe")
     @classmethod
