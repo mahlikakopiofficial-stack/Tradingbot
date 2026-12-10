@@ -52,3 +52,13 @@ def test_daily_ema200_backtest_is_long_only_and_costed():
     assert result["fees_included"] is True
     assert result["slippage_included"] is True
     assert all(trade["side"] == "long" for trade in result["trades"])
+
+
+def test_missing_volume_marks_profile_unavailable_without_breaking_ema_signal():
+    rows = candles_with_cross(201)
+    for row in rows:
+        row["volume"] = 0.0
+    result = DailyRangeEMA200Strategy().evaluate(rows)
+    assert result["action"] == "buy"
+    assert result["indicators"]["poc"] is None
+    assert result["indicators"]["daily_profile"]["bins"] == []
