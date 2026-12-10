@@ -71,10 +71,10 @@ class DailyRangeEMA200Strategy:
     version = "1.0.0"
     timeframe = "5"
 
-    def __init__(self, ema_period=200, profile_bins=32, value_area_fraction=0.70):
+    def __init__(self, ema_period=200, profile_bins=32, value_area_fraction=0.70, max_spread_bps=25.0):
         self.ema_period = int(ema_period)
         self.profile_bins = int(profile_bins)
-        self.value_area_fraction = float(value_area_fraction)
+        self.value_area_fraction = float(value_area_fraction)\n        self.max_spread_bps = float(max_spread_bps)
         if self.ema_period != 200:
             raise ValueError("This strategy is defined with EMA 200.")
         if not 8 <= self.profile_bins <= 100:
