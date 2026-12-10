@@ -150,7 +150,7 @@ class DailyRangeEMA200Strategy:
             "score": 1.0 if action == "buy" else 0.0, "reason": reason,
             "strategy": self.name, "strategy_version": self.version, "timeframe": self.timeframe,
             "indicators": {
-                "ema200": current_ema, "ema200_previous": previous_ema,
+                "ema200": current_ema, "ema200_previous": previous_ema,\n                "ema200_series": ema_values,
                 "ema200_slope": ema_slope, "atr14": atr14, "daily_profile": profile,
                 "poc": profile["poc"], "vah": profile["vah"], "val": profile["val"],
                 "daily_high": profile["daily_high"], "daily_low": profile["daily_low"],
