@@ -82,7 +82,7 @@ async function refresh(){
   renderMarkets(markets);renderSignals(signals);renderTimeframes(timeframes);renderPositions(positions);renderOrders(orders);renderEvents(automation);renderReadiness(readiness);
   setText("#daily-dd",pct(risk.daily_drawdown_fraction));setText("#daily-limit",pct(risk.daily_loss_limit_fraction));setText("#risk-lock",risk.locked?"ACTIVE":"CLEAR");
   $("#risk-lock").className=risk.locked?"bad-text":"good-text";
-  setText("#risk-summary","Per-entry risk cap "+pct(0.0025)+" · Portfolio risk ceiling "+pct(risk.max_portfolio_risk_fraction)+" · Max positions "+risk.max_positions+" · Gross exposure cap "+fmt(risk.max_gross_exposure_multiple,2)+"x.");
+  setText("#risk-summary","Portfolio risk ceiling "+pct(risk.max_portfolio_risk_fraction)+" · Max positions "+risk.max_positions+" · Gross exposure cap "+fmt(risk.max_gross_exposure_multiple,2)+"x.");
   drawEquity(equity);renderDiagnostics(health,readiness,risk);
  }catch(error){setText("#system-status","API connection issue");$("#diagnostics").textContent=error.message}
 }
