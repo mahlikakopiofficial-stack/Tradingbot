@@ -116,7 +116,22 @@ class DailyRangeEMA200Strategy:
         previous_close, current = rows[-2]["close"], rows[-1]
         current_day = _session_key(current["timestamp"])
         daily_rows = [row for row in rows if _session_key(row["timestamp"]) == current_day]
+        if len(daily_rows) < 2:
+            return {
+                "ready": False, "action": "hold", "entry_allowed": False,
+                "score": 0.0, "reason": "Daily profile warming up: at least two completed 5m candles in this daily range are required.",
+                "indicators": {"ema200": current_ema, "profile_session": current_day},
+            }
         profile = _price_volume_profile(daily_rows, self.profile_bins, self.value_area_fraction)
+        true_ranges = []
+        for index in range(max(1, len(rows) - 14), len(rows)):
+            row, previous = rows[index], rows[index - 1]
+            true_ranges.append(max(
+                row["high"] - row["low"],
+                abs(row["high"] - previous["close"]),
+                abs(row["low"] - previous["close"]),
+            ))
+        atr14 = sum(true_ranges) / len(true_ranges) if len(true_ranges) == 14 else None
         crossed_up = previous_close <= previous_ema and current["close"] > current_ema
         crossed_down = previous_close >= previous_ema and current["close"] < current_ema
         ema_slope = current_ema - previous_ema
@@ -136,7 +151,7 @@ class DailyRangeEMA200Strategy:
             "strategy": self.name, "strategy_version": self.version, "timeframe": self.timeframe,
             "indicators": {
                 "ema200": current_ema, "ema200_previous": previous_ema,
-                "ema200_slope": ema_slope, "daily_profile": profile,
+                "ema200_slope": ema_slope, "atr14": atr14, "daily_profile": profile,
                 "poc": profile["poc"], "vah": profile["vah"], "val": profile["val"],
                 "daily_high": profile["daily_high"], "daily_low": profile["daily_low"],
                 "current_candle_timestamp": current["timestamp"],
