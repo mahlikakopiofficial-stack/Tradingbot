@@ -325,7 +325,7 @@ async def backtest_walk_forward(payload: dict):
         return walk_forward(
             payload.get("candles"), train_bars=payload.get("train_bars", 300),
             test_bars=payload.get("test_bars", 100), step_bars=payload.get("step_bars"),
-            min_train_bars=payload.get("min_train_bars", 201),
+            min_train_bars=payload.get("min_train_bars", 200),
             initial_equity=cfg.initial_equity,
             max_position_notional=cfg.max_position_notional, fee_bps=cfg.taker_fee_bps,
             slippage_bps=cfg.sim_slippage_bps, spread_bps=10.0,
