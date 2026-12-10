@@ -9,7 +9,11 @@ def _price_volume_profile(candles, bins=32, value_area_fraction=0.70):
     low = min(row["low"] for row in candles)
     high = max(row["high"] for row in candles)
     if high <= low:
-        raise ValueError("Daily profile has no price range.")
+        return {
+            "poc": None, "vah": None, "val": None,
+            "daily_high": high, "daily_low": low, "total_volume": 0.0,
+            "bins": [], "approximation": "Profile unavailable: no intraday price range.",
+        }
     width = (high - low) / bins
     volumes = [0.0] * bins
     for row in candles:
@@ -20,7 +24,11 @@ def _price_volume_profile(candles, bins=32, value_area_fraction=0.70):
             volumes[index] += share
     total = sum(volumes)
     if total <= 0:
-        raise ValueError("Daily profile requires positive reported volume.")
+        return {
+            "poc": None, "vah": None, "val": None,
+            "daily_high": high, "daily_low": low, "total_volume": total,
+            "bins": [], "approximation": "Profile unavailable: provider reported no positive volume.",
+        }
     poc = max(range(bins), key=volumes.__getitem__)
     target = total * value_area_fraction
     left = right = poc
@@ -59,7 +67,7 @@ def _ema_series(values, period):
 def _session_key(timestamp):
     raw = str(timestamp)
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date().isoformat()
+        return datetime.fromisoformat(raw).date().isoformat()
     except ValueError as exc:
         raise ValueError("Candle timestamp must be ISO-8601.") from exc
 
