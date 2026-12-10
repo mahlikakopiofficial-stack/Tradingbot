@@ -226,7 +226,7 @@ async def readiness():
             else "MT5 setup and symbol mapping before adding forex data",
             "SQLite backup and restore drill on the target machine",
             "Multi-hour reconnect and browser visual check on the target machine",
-            "Review volume-profile and liquidity-sweep signals on completed target-market candles",
+            "Review daily fixed-range profile and 5m EMA200 signals on completed target-market candles",
         ],
     }
 
