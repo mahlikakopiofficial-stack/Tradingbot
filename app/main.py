@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.auto_trader import AutoTrader
-from app.backtest import run_backtest
+from app.backtest import run_daily_ema_backtest
 from app.config import get_settings
 from app.db import equity_history, list_orders
 from app.market.service import MarketService
@@ -328,7 +328,7 @@ async def backtest(payload: dict):
 
 
 @app.get("/api/backtest/bybit/{symbol}")
-async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
+async def backtest_bybit(symbol: str, interval: str = "5", limit: int = 500):
     try:
         candles = await market.crypto.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles)
@@ -342,7 +342,7 @@ async def backtest_bybit(symbol: str, interval: str = "15", limit: int = 200):
 
 
 @app.get("/api/backtest/fx/{symbol}")
-async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200):
+async def backtest_public_fx(symbol: str, interval: str = "5", limit: int = 500):
     try:
         candles = await market.public_fx.candles(symbol.upper(), interval, limit)
         result = _run_backtest(candles, allow_short=True)
@@ -359,7 +359,7 @@ async def backtest_public_fx(symbol: str, interval: str = "15", limit: int = 200
 
 
 @app.get("/api/backtest/mt5/{symbol}")
-async def backtest_mt5(symbol: str, timeframe: str = "M15", limit: int = 200):
+async def backtest_mt5(symbol: str, timeframe: str = "M5", limit: int = 500):
     try:
         candles = await market.fx.candles(symbol.upper(), timeframe, limit)
         result = _run_backtest(candles, allow_short=True)
