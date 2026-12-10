@@ -14,7 +14,7 @@ class AutoTrader:
     def __init__(self, broker):
         self.cfg = get_settings()
         self.broker = broker
-        self.strategy = DailyRangeEMA200Strategy()
+        self.strategy = DailyRangeEMA200Strategy(max_spread_bps=self.cfg.max_spread_bps)
         saved = load_runtime_state("auto_trader", {}) or {}
         self.history = defaultdict(lambda: deque(maxlen=240))
         for key, values in saved.get("history", {}).items():
