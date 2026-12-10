@@ -240,7 +240,7 @@ def run_daily_ema_backtest(
     if start_index >= len(data) - 1:
         raise ValueError("Not enough post-warmup candles for the requested backtest window.")
     for index in range(start_index, len(data) - 1):
-        signal = strategy.evaluate(data[:index + 1], spread_bps=spread_bps)
+        # Match the live engine: evaluate against the most recent 500 completed candles.\n        signal = strategy.evaluate(\n            data[max(0, index + 1 - 500):index + 1], spread_bps=spread_bps\n        )
         next_bar = data[index + 1]
         if position is None and signal.get("entry_allowed"):
             entry = next_bar["open"] * (1 + adverse)
