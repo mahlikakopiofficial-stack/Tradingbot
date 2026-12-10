@@ -71,6 +71,65 @@ function renderDiagnostics(health,readiness,risk){
  ];
  $("#diagnostics").innerHTML=checks.map(([label,value,good])=>`<div class="diagnostic"><span>${esc(label)}</span><strong class="${good?"good-text":"warn-text"}">${esc(value)}</strong></div>`).join("");
 }
+
+function drawInstrumentChart(payload){
+ const canvas=$("#instrument-chart"),wrap=canvas.parentElement;
+ const candles=payload.candles||[],ind=payload.strategy?.indicators||{};
+ if(candles.length<2){$("#chart-status").textContent="Not enough completed 5m candles to draw this chart.";return}
+ const ratio=window.devicePixelRatio||1,width=Math.max(320,wrap.clientWidth),height=320;
+ canvas.width=width*ratio;canvas.height=height*ratio;canvas.style.width="100%";canvas.style.height=height+"px";
+ const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);
+ const ema=(ind.ema200_series||[]).slice(-candles.length);
+ const levels=[ind.poc,ind.vah,ind.val].filter(v=>Number.isFinite(Number(v))).map(Number);
+ const min=Math.min(...candles.map(c=>Number(c.low)),...levels),max=Math.max(...candles.map(c=>Number(c.high)),...levels);
+ const range=max-min||1,pad={left:12,right:54,top:16,bottom:25},plotW=width-pad.left-pad.right,plotH=height-pad.top-pad.bottom;
+ const y=value=>pad.top+(max-Number(value))/range*plotH,x=index=>pad.left+index/(candles.length-1)*plotW;
+ ctx.strokeStyle="rgba(143,169,201,.18)";ctx.lineWidth=1;
+ for(let i=0;i<5;i++){const gy=pad.top+i*plotH/4;ctx.beginPath();ctx.moveTo(pad.left,gy);ctx.lineTo(width-pad.right,gy);ctx.stroke()}
+ const bodyW=Math.max(1.5,Math.min(7,plotW/candles.length*.62));
+ candles.forEach((c,i)=>{
+  const up=Number(c.close)>=Number(c.open),cx=x(i),yo=y(c.open),yc=y(c.close);
+  ctx.strokeStyle=up?"#54d6a0":"#f08b83";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(cx,y(c.high));ctx.lineTo(cx,y(c.low));ctx.stroke();
+  ctx.fillRect(cx-bodyW/2,Math.min(yo,yc),bodyW,Math.max(1,Math.abs(yc-yo)));
+ });
+ ctx.beginPath();let started=false;
+ ema.forEach((value,i)=>{if(value==null||!Number.isFinite(Number(value)))return;const px=x(i),py=y(value);if(!started){ctx.moveTo(px,py);started=true}else ctx.lineTo(px,py)});
+ ctx.strokeStyle="#64c9ff";ctx.lineWidth=2;ctx.stroke();
+ const horizontal=(value,color,label)=>{if(value==null)return;const py=y(value);ctx.strokeStyle=color;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(pad.left,py);ctx.lineTo(width-pad.right,py);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=color;ctx.font="10px system-ui";ctx.fillText(label+" "+fmt(value,5),width-pad.right+5,py-3)};
+ horizontal(ind.poc,"#f4c66a","POC");horizontal(ind.vah,"#c28cff","VAH");horizontal(ind.val,"#54d6a0","VAL");
+ ctx.fillStyle="#91a6c2";ctx.font="10px system-ui";ctx.fillText(fmt(max,5),width-pad.right+5,pad.top+3);ctx.fillText(fmt(min,5),width-pad.right+5,height-pad.bottom);
+}
+function drawProfileChart(payload){
+ const canvas=$("#profile-chart"),wrap=canvas.parentElement;
+ const bins=payload.strategy?.indicators?.daily_profile?.bins||[];
+ const ind=payload.strategy?.indicators||{};
+ const ratio=window.devicePixelRatio||1,width=Math.max(220,wrap.clientWidth),height=280;
+ canvas.width=width*ratio;canvas.height=height*ratio;canvas.style.width="100%";canvas.style.height=height+"px";
+ const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);ctx.clearRect(0,0,width,height);
+ if(!bins.length){ctx.fillStyle="#91a6c2";ctx.font="12px system-ui";ctx.fillText("Daily profile not ready",12,24);return}
+ const maxVol=Math.max(...bins.map(b=>Number(b.volume))),min=Number(bins[0].price),max=Number(bins.at(-1).price);
+ const top=8,bottom=height-8,rowH=(bottom-top)/bins.length,barMax=width-64;
+ bins.forEach((bin,i)=>{
+  const y=bottom-(i+1)*rowH,volume=Number(bin.volume),w=maxVol?volume/maxVol*barMax:0;
+  const nearPoc=Math.abs(Number(bin.price)-Number(ind.poc))<=(max-min)/bins.length*.6;
+  ctx.fillStyle=nearPoc?"#f4c66a":"#49627f";
+  ctx.fillRect(8,y,Math.max(1,w),Math.max(1,rowH-1));
+ });
+ ctx.fillStyle="#91a6c2";ctx.font="10px system-ui";ctx.fillText("High "+fmt(max,5),width-54,12);ctx.fillText("Low "+fmt(min,5),width-54,height-2);
+}
+async function loadInstrumentChart(){
+ const asset=encodeURIComponent($("#chart-asset").value),symbol=encodeURIComponent($("#chart-symbol").value.trim().toUpperCase());
+ if(!symbol){$("#chart-status").textContent="Enter an instrument symbol.";return}
+ $("#chart-status").textContent="Loading completed 5m candles…";
+ try{
+  const payload=await get("/api/chart/"+asset+"/"+symbol);
+  drawInstrumentChart(payload);drawProfileChart(payload);
+  const ind=payload.strategy?.indicators||{};
+  $("#chart-status").textContent=payload.symbol+" · 5m · "+(payload.candles||[]).length+" candles · EMA200 "+fmt(ind.ema200,6)+" · POC "+fmt(ind.poc,6)+" · VAL/VAH "+fmt(ind.val,6)+" / "+fmt(ind.vah,6);
+ }catch(error){$("#chart-status").textContent=error.message}
+}
+
 async function refresh(){
  try{
   const [overview,markets,signals,positions,orders,automation,timeframes,equity,health,readiness,risk]=await Promise.all([
@@ -112,4 +171,4 @@ $("#order-form").addEventListener("submit",async event=>{
  finally{button.disabled=false;button.textContent="Simulate paper order"}
 });
 window.addEventListener("resize",()=>get("/api/equity").then(drawEquity).catch(()=>{}));
-refresh();setInterval(refresh,5000);
+$("#load-chart").addEventListener("click",loadInstrumentChart);\nrefresh();setInterval(refresh,5000);
